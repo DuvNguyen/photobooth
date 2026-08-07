@@ -48,6 +48,18 @@ function AdminDashboardContent() {
     return () => cleanup?.();
   }, []);
 
+  // Handle ESC Key to Close Lightbox Preview Modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPreviewPhotoIndex(null);
+        setShowUploadModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   // Active Tab synchronized with URL search params ?tab=...
   const tabFromUrl = (searchParams.get('tab') as TabType) || 'photos';
   const [activeTab, setActiveTab] = useState<TabType>(tabFromUrl);
@@ -772,9 +784,9 @@ function AdminDashboardContent() {
               {/* Header Bar & Actions */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#c3c4c7]">
                 <div>
-                  <h1 className="text-xl font-bold text-[#1d2327]">Media Library</h1>
+                  <h1 className="text-xl font-bold text-[#1d2327]">{t('mediaLibraryTitle')}</h1>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Drag thumbnails to reorder, view full previews, or upload new files to Cloudinary `photobooth-online`.
+                    {t('mediaLibrarySub')}
                   </p>
                 </div>
 
@@ -783,7 +795,7 @@ function AdminDashboardContent() {
                     onClick={() => setShowUploadModal(true)}
                     className="px-4 py-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer"
                   >
-                    <span>⬆️</span> Upload Media
+                    <span>⬆️</span> {t('uploadMedia')}
                   </button>
                 </div>
               </div>
@@ -792,7 +804,7 @@ function AdminDashboardContent() {
                 <div className="bg-[#fff8e5] border-2 border-amber-400 p-3 rounded-xl shadow-md flex flex-wrap items-center justify-between gap-3 animate-fadeIn">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
                     <span className="text-base">⚠️</span>
-                    <span>Unsaved Position Changes! Click "Save Positions" to apply new ordering to the live website.</span>
+                    <span>{t('unsavedReorderWarning')}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -801,7 +813,7 @@ function AdminDashboardContent() {
                       disabled={savingPositions}
                       className="px-3 py-1.5 bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-semibold rounded-lg transition cursor-pointer"
                     >
-                      ↺ Reset
+                      ↺ {t('reset')}
                     </button>
                     <button
                       onClick={handleSavePositions}
@@ -809,7 +821,7 @@ function AdminDashboardContent() {
                       className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                     >
                       <span>💾</span>
-                      <span>{savingPositions ? 'Saving...' : 'Save Positions'}</span>
+                      <span>{savingPositions ? 'Saving...' : t('savePositions')}</span>
                     </button>
                   </div>
                 </div>
@@ -896,7 +908,7 @@ function AdminDashboardContent() {
 
               {/* Bulk Selection Bar */}
               {selectedPhotoIds.size > 0 && (
-                <div className="bg-pink-50 border border-pink-200 px-4 py-2.5 rounded-lg flex items-center justify-between text-xs animate-fadeIn">
+                <div className="bg-pink-50 border border-pink-200 px-4 py-2.5 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs animate-fadeIn">
                   <span className="font-semibold text-pink-900">
                     Selected <strong>{selectedPhotoIds.size}</strong> item(s)
                   </span>
@@ -1169,9 +1181,9 @@ function AdminDashboardContent() {
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[#c3c4c7]">
                 <div>
-                  <h1 className="text-xl font-bold text-[#1d2327]">Background Wallpapers</h1>
+                  <h1 className="text-xl font-bold text-[#1d2327]">{t('backgroundWallpapersTitle')}</h1>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Manage full-screen background images stored in Cloudinary `photobooth-online/backgrounds`.
+                    {t('backgroundWallpapersSub')}
                   </p>
                 </div>
               </div>
@@ -1179,12 +1191,12 @@ function AdminDashboardContent() {
               {/* Background Upload Card Form */}
               <div className="bg-white border border-[#c3c4c7] p-4 rounded-lg shadow-sm">
                 <h2 className="text-sm font-bold text-[#1d2327] mb-3 pb-1 border-b border-gray-100 flex items-center gap-1.5">
-                  <span>🎨</span> Upload New Wallpaper
+                  <span>🎨</span> {t('uploadNewWallpaper')}
                 </h2>
                 <form onSubmit={handleUploadBgSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 mb-1">
-                      Wallpaper Name
+                      {t('wallpaperName')}
                     </label>
                     <input
                       type="text"
@@ -1197,7 +1209,7 @@ function AdminDashboardContent() {
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 mb-1">
-                      Select Image File
+                      {t('selectImageFile')}
                     </label>
                     <input
                       type="file"
@@ -1213,7 +1225,7 @@ function AdminDashboardContent() {
                       disabled={uploadingBg}
                       className="w-full py-2 px-3 bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold rounded-md shadow transition cursor-pointer disabled:opacity-50"
                     >
-                      {uploadingBg ? 'Uploading...' : 'Upload Wallpaper'}
+                      {uploadingBg ? 'Uploading...' : t('uploadWallpaperBtn')}
                     </button>
                   </div>
                 </form>
@@ -1245,7 +1257,7 @@ function AdminDashboardContent() {
                         onClick={() => triggerDelete(bg, 'background')}
                         className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold rounded cursor-pointer"
                       >
-                        Delete
+                        {t('deleteBtn')}
                       </button>
                     </div>
                   </div>
@@ -1259,9 +1271,9 @@ function AdminDashboardContent() {
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[#c3c4c7]">
                 <div>
-                  <h1 className="text-xl font-bold text-[#1d2327]">Reorder & Swap Mode</h1>
+                  <h1 className="text-xl font-bold text-[#1d2327]">{t('reorderSwapTitle')}</h1>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Drag and drop thumbnails onto each other to swap display positions, or use the quick swap selector below. Click "Save Positions" when ready to persist.
+                    {t('reorderSwapSub')}
                   </p>
                 </div>
               </div>
@@ -1271,7 +1283,7 @@ function AdminDashboardContent() {
                 <div className="bg-[#fff8e5] border-2 border-amber-400 p-3 rounded-xl shadow-md flex flex-wrap items-center justify-between gap-3 animate-fadeIn">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
                     <span className="text-base">⚠️</span>
-                    <span>Unsaved Position Changes! Click "Save Positions" to apply new ordering to the live website.</span>
+                    <span>{t('unsavedReorderWarning')}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -1280,7 +1292,7 @@ function AdminDashboardContent() {
                       disabled={savingPositions}
                       className="px-3 py-1.5 bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-semibold rounded-lg transition cursor-pointer"
                     >
-                      ↺ Reset
+                      ↺ {t('reset')}
                     </button>
                     <button
                       onClick={handleSavePositions}
@@ -1288,33 +1300,30 @@ function AdminDashboardContent() {
                       className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                     >
                       <span>💾</span>
-                      <span>{savingPositions ? 'Saving...' : 'Save Positions'}</span>
+                      <span>{savingPositions ? 'Saving...' : t('savePositions')}</span>
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Quick Swap Dropdown Form */}
+              {/* Manual Swap Control Box */}
               <div className="bg-white border border-[#c3c4c7] p-4 rounded-lg shadow-sm">
                 <h2 className="text-sm font-bold text-[#1d2327] mb-3 pb-1 border-b border-gray-100 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <span>🔄</span> Instant Dropdown Position Swap
-                  </span>
-                  <span className="text-[11px] font-normal text-gray-500">
-                    Filter: <strong className="text-pink-600">{selectedMediaType}</strong>
+                    <span>🔄</span> {t('instantDropdownSwap')}
                   </span>
                 </h2>
                 <form onSubmit={handleManualSwap} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 mb-1">
-                      First Media Item (#1)
+                      Photo 1 (#1)
                     </label>
                     <select
                       value={swapId1}
                       onChange={(e) => setSwapId1(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs border border-[#8c8f94] rounded-md bg-white font-mono"
+                      className="w-full px-3 py-1.5 text-xs border border-[#8c8f94] rounded-md bg-white text-gray-800"
                     >
-                      <option value="">-- Select Item 1 --</option>
+                      <option value="">-- Select Photo 1 --</option>
                       {filteredPhotos.map((p) => (
                         <option key={p.id} value={p.id}>
                           #{p.position} - {p.title || p.url.split('/').pop()} ({p.mediaType})
@@ -1325,14 +1334,14 @@ function AdminDashboardContent() {
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 mb-1">
-                      Second Media Item (#2)
+                      Photo 2 (#2)
                     </label>
                     <select
                       value={swapId2}
                       onChange={(e) => setSwapId2(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs border border-[#8c8f94] rounded-md bg-white font-mono"
+                      className="w-full px-3 py-1.5 text-xs border border-[#8c8f94] rounded-md bg-white text-gray-800"
                     >
-                      <option value="">-- Select Item 2 --</option>
+                      <option value="">-- Select Photo 2 --</option>
                       {filteredPhotos.map((p) => (
                         <option key={p.id} value={p.id}>
                           #{p.position} - {p.title || p.url.split('/').pop()} ({p.mediaType})
@@ -1347,7 +1356,7 @@ function AdminDashboardContent() {
                       disabled={!swapId1 || !swapId2}
                       className="w-full py-2 px-3 bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold rounded-md shadow transition cursor-pointer disabled:opacity-50"
                     >
-                      ⇄ Swap Positions Locally
+                      {t('swapLocallyBtn')}
                     </button>
                   </div>
                 </form>
@@ -1517,8 +1526,14 @@ function AdminDashboardContent() {
 
       {/* 3. CLICK-TO-PREVIEW LIGHTBOX MODAL WITH ARROW NAVIGATION */}
       {previewPhotoIndex !== null && filteredPhotos[previewPhotoIndex] && (
-        <div className="fixed inset-0 z-[100000] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="relative w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col md:flex-row max-h-[90vh]">
+        <div
+          onClick={() => setPreviewPhotoIndex(null)}
+          className="fixed inset-0 z-[100000] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col md:flex-row max-h-[90vh] cursor-default"
+          >
             {/* Close Button */}
             <button
               onClick={() => setPreviewPhotoIndex(null)}
@@ -1813,6 +1828,33 @@ function AdminDashboardContent() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* 6. FLOATING FIXED 2-PHOTO SWAP ACTION BUTTON (SIMPLE STATIC DESIGN) */}
+      {selectedPhotoIds.size === 2 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100000]">
+          <button
+            onClick={() => {
+              const [id1, id2] = Array.from(selectedPhotoIds);
+              setPhotos((prev) => {
+                const idx1 = prev.findIndex((p) => p.id === id1);
+                const idx2 = prev.findIndex((p) => p.id === id2);
+                if (idx1 === -1 || idx2 === -1) return prev;
+                const updated = [...prev];
+                const tempPos = updated[idx1].position;
+                updated[idx1] = { ...updated[idx1], position: updated[idx2].position };
+                updated[idx2] = { ...updated[idx2], position: tempPos };
+                return updated.sort((a, b) => a.position - b.position);
+              });
+              setHasUnsavedReorder(true);
+              showToast('Swapped positions of 2 selected photos! Click "Save Positions" to apply.');
+            }}
+            className="px-5 py-2.5 bg-[#1d2327] hover:bg-black text-white font-semibold text-xs rounded-lg shadow-xl border border-gray-700 cursor-pointer flex items-center gap-2 transition"
+          >
+            <span>⇄</span>
+            <span>{t('swapSelected2Photos')}</span>
+          </button>
         </div>
       )}
     </div>

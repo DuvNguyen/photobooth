@@ -48,8 +48,8 @@ const translations: Record<Language, Record<string, string>> = {
     unsavedReorderWarning: 'Unsaved Position Changes! Click "Save Positions" to apply new ordering to live website.',
     reset: 'Reset',
     savePositions: 'Save Positions',
-    searchPlaceholder: 'Search media by title or URL...',
-    allMediaTypes: 'All Media Types',
+    searchPlaceholder: 'Search title or filename...',
+    allMediaTypes: 'All Items',
     gridPhotoStandard: 'Grid Photo (Standard)',
     spotlightPhotoBig: 'Spotlight Photo (Big)',
     landscapePhoto: 'Landscape Photo',
@@ -57,6 +57,27 @@ const translations: Record<Language, Record<string, string>> = {
     itemsSelected: 'item(s) selected',
     deleteSelected: 'Delete Selected',
     clearSelection: 'Clear Selection',
+    selectAll: 'Select All',
+    deselectAll: 'Deselect All',
+
+    // Background Wallpapers Tab
+    backgroundWallpapersTitle: 'Background Wallpapers',
+    backgroundWallpapersSub: 'Manage full-screen background images stored in Cloudinary photobooth-online/backgrounds.',
+    uploadNewWallpaper: 'Upload New Wallpaper',
+    wallpaperName: 'Wallpaper Name',
+    selectImageFile: 'Select Image File',
+    uploadWallpaperBtn: 'Upload Wallpaper',
+    deleteBtn: 'Delete',
+    previewBtn: 'Preview',
+    downloadBtn: 'Download',
+
+    // Reorder & Swap Tab
+    reorderSwapTitle: 'Reorder & Swap Mode',
+    reorderSwapSub: 'Drag and drop thumbnails onto each other to swap display positions, or use quick swap dropdown below.',
+    instantDropdownSwap: 'Instant Dropdown Position Swap',
+    swapLocallyBtn: '⇄ Swap Positions Locally',
+    swapSelected2Photos: '⇄ Swap 2 Selected Photos',
+    dragHint: '⋮⋮ Drag',
 
     // Settings Tab
     settingsTitle: 'Settings & System Preferences',
@@ -109,8 +130,8 @@ const translations: Record<Language, Record<string, string>> = {
     unsavedReorderWarning: 'Thứ tự vị trí thay đổi chưa được lưu! Nhấn "Lưu Vị Trí" để áp dụng lên trang web chính.',
     reset: 'Khôi phục',
     savePositions: 'Lưu Vị Trí',
-    searchPlaceholder: 'Tìm kiếm ảnh theo tiêu đề hoặc URL...',
-    allMediaTypes: 'Tất Cả Loại Media',
+    searchPlaceholder: 'Tìm kiếm tiêu đề hoặc tên tệp...',
+    allMediaTypes: 'Tất Cả Mục',
     gridPhotoStandard: 'Ảnh Nhỏ Grid (Tiêu chuẩn)',
     spotlightPhotoBig: 'Ảnh Lớn Spotlight (Big)',
     landscapePhoto: 'Ảnh Nằm Ngang (Landscape)',
@@ -118,6 +139,27 @@ const translations: Record<Language, Record<string, string>> = {
     itemsSelected: 'mục được chọn',
     deleteSelected: 'Xóa Mục Đã Chọn',
     clearSelection: 'Bỏ Chọn Tất Cả',
+    selectAll: 'Chọn Tất Cả',
+    deselectAll: 'Bỏ Chọn Tất Cả',
+
+    // Background Wallpapers Tab
+    backgroundWallpapersTitle: 'Hình Nền Wallpaper Trang Web',
+    backgroundWallpapersSub: 'Quản lý toàn bộ ảnh nền hiển thị lưu trữ trên Cloudinary photobooth-online/backgrounds.',
+    uploadNewWallpaper: 'Tải Lên Hình Nền Mới',
+    wallpaperName: 'Tên Hình Nền',
+    selectImageFile: 'Chọn Tệp Ảnh',
+    uploadWallpaperBtn: 'Tải Lên Hình Nền',
+    deleteBtn: 'Xóa',
+    previewBtn: 'Xem Thử',
+    downloadBtn: 'Tải Về',
+
+    // Reorder & Swap Tab
+    reorderSwapTitle: 'Sắp Xếp & Đổi Vị Trí Media',
+    reorderSwapSub: 'Kéo thả các hình nhỏ đè lên nhau để hoán đổi vị trí hiển thị, hoặc dùng công cụ chọn dropdown bên dưới.',
+    instantDropdownSwap: 'Hoán Đổi Vị Trí Nhanh Bằng Dropdown',
+    swapLocallyBtn: '⇄ Hoán Đổi Vị Trí Tạm Thời',
+    swapSelected2Photos: '⇄ Hoán Đổi Vị Trí 2 Ảnh Đã Chọn',
+    dragHint: '⋮⋮ Kéo',
 
     // Settings Tab
     settingsTitle: 'Cài Đặt & Cấu Hình Hệ Thống',

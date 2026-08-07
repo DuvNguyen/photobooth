@@ -169,6 +169,18 @@ export default function PhotoboothPage() {
     document.body.style.backgroundImage = `url('${bgUrl}')`;
   }, [bgUrl]);
 
+  // Handle ESC Key to Close Preview Lightbox
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedModalUrl(null);
+        setPhotoToDeleteId(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   // Audio setup
   useEffect(() => {
     const audio = audioRef.current;
@@ -734,6 +746,7 @@ export default function PhotoboothPage() {
             id="img01"
             src={selectedModalUrl}
             alt="Enlarged photobooth view"
+            onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.preventDefault()}
             onDragStart={(e) => e.preventDefault()}
             style={{ WebkitTouchCallout: 'none', userSelect: 'none' }}
