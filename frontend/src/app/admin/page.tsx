@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth, useTranslation } from '../../context/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api } from '../../lib/api';
@@ -606,19 +607,19 @@ function AdminDashboardContent() {
     return (
       <button
         onClick={() => changeTab(tabKey)}
-        className={`w-full text-left px-4 py-3 text-xs font-semibold cursor-pointer border-l-4 transition flex items-center justify-between group ${
+        className={`w-full text-left px-5 py-3.5 text-sm md:text-xs font-semibold cursor-pointer border-l-4 transition flex items-center justify-between group touch-manipulation ${
           isActive
             ? 'bg-[#2271b1] text-white border-white'
             : 'hover:bg-gray-800 text-gray-300 border-transparent hover:text-white'
         }`}
       >
-        <span className="flex items-center gap-2.5">
-          <span className="text-base group-hover:scale-110 transition duration-150">{icon}</span>
+        <span className="flex items-center gap-3">
+          <span className="text-lg md:text-base group-hover:scale-110 transition duration-150">{icon}</span>
           <span>{label}</span>
         </span>
         {count !== undefined && (
           <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
+            className={`px-2.5 py-1 rounded-full text-xs md:text-[10px] font-mono ${
               isActive ? 'bg-white/20 text-white font-bold' : 'bg-gray-800 text-gray-400 group-hover:bg-gray-700'
             }`}
           >
@@ -640,16 +641,16 @@ function AdminDashboardContent() {
       )}
 
       {/* MOBILE BURGER NAVBAR (< 768px) */}
-      <div className="md:hidden bg-[#1d2327] text-white p-3 border-b border-gray-800 flex items-center justify-between shrink-0 z-30">
-        <div className="flex items-center gap-2.5">
+      <div className="md:hidden bg-[#1d2327] text-white px-4 py-3 border-b border-gray-800 flex items-center justify-between shrink-0 z-30">
+        <div className="flex items-center gap-3">
           <button
             onClick={() => setMobileSidebarOpen(true)}
-            className="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-white cursor-pointer flex items-center justify-center text-lg border border-gray-700"
+            className="p-2.5 rounded-lg bg-gray-800 hover:bg-gray-700 active:bg-gray-900 text-white cursor-pointer flex items-center justify-center text-xl border border-gray-700 touch-manipulation"
             aria-label="Open Navigation Menu"
           >
             ☰
           </button>
-          <span className="font-bold text-xs flex items-center gap-1.5">
+          <span className="font-bold text-sm flex items-center gap-2">
             <span>⚙️</span> Dashboard
           </span>
         </div>
@@ -723,7 +724,7 @@ function AdminDashboardContent() {
                 <span className="font-bold text-white text-sm">Navigation Menu</span>
                 <button
                   onClick={() => setMobileSidebarOpen(false)}
-                  className="text-gray-400 hover:text-white text-sm"
+                  className="p-2 text-gray-400 hover:text-white text-base rounded-lg hover:bg-gray-800 cursor-pointer"
                 >
                   ✕
                 </button>
@@ -732,7 +733,7 @@ function AdminDashboardContent() {
               <div className="p-3 text-[10px] uppercase tracking-wider text-gray-400 font-bold border-b border-gray-800">
                 {t('contentManagement')}
               </div>
-              <nav className="py-2 space-y-0.5">
+              <nav className="py-2 space-y-1">
                 {renderNavItem('photos', t('mediaLibrary'), '📸', photos.length)}
                 {renderNavItem('backgrounds', t('backgroundWallpapers'), '🖼️', backgrounds.length)}
                 {renderNavItem('reorder', t('reorderSwapMode'), '🔄', photos.length)}
@@ -741,7 +742,7 @@ function AdminDashboardContent() {
               <div className="p-3 text-[10px] uppercase tracking-wider text-gray-400 font-bold border-b border-t border-gray-800 mt-2">
                 {t('systemUtilities')}
               </div>
-              <nav className="py-2 space-y-0.5">
+              <nav className="py-2 space-y-1">
                 {renderNavItem('settings', t('settingsSession'), '⚙️')}
               </nav>
 
@@ -749,15 +750,15 @@ function AdminDashboardContent() {
                 <div className="px-3 py-2 text-[10px] uppercase tracking-wider text-gray-400 font-bold">
                   Site & Session
                 </div>
-                <nav className="py-1 space-y-0.5">
+                <nav className="py-1 space-y-1">
                   <a
                     href="/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-gray-300 hover:text-white hover:bg-gray-800 transition cursor-pointer"
+                    className="w-full flex items-center gap-3 px-5 py-3 text-sm font-semibold text-gray-300 hover:text-white hover:bg-gray-800 transition cursor-pointer touch-manipulation"
                   >
-                    <span className="text-base">🏠</span>
-                    <span>Visit Site</span>
+                    <span className="text-lg">🏠</span>
+                    <span>{t('visitSite')}</span>
                   </a>
                   <a
                     href="#"
@@ -765,10 +766,10 @@ function AdminDashboardContent() {
                       e.preventDefault();
                       logout();
                     }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-gray-300 hover:text-white hover:bg-gray-800 transition cursor-pointer"
+                    className="w-full flex items-center gap-3 px-5 py-3 text-sm font-semibold text-gray-300 hover:text-white hover:bg-gray-800 transition cursor-pointer touch-manipulation"
                   >
-                    <span className="text-base">↪</span>
-                    <span>Log Out</span>
+                    <span className="text-lg">↪</span>
+                    <span>{t('logOut')}</span>
                   </a>
                 </nav>
               </div>
@@ -781,6 +782,13 @@ function AdminDashboardContent() {
           {/* TAB 1: MEDIA LIBRARY */}
           {activeTab === 'photos' && (
             <div className="space-y-4">
+              {/* Subpage Breadcrumb Indicator */}
+              <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+                <span>Dashboard</span>
+                <span>/</span>
+                <span className="text-[#2271b1] font-bold">{t('mediaLibraryTitle')}</span>
+              </div>
+
               {/* Header Bar & Actions */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#c3c4c7]">
                 <div>
@@ -848,7 +856,7 @@ function AdminDashboardContent() {
                         {type === 'LANDSCAPE' && '🏞️'}
                         {type === 'VIDEO' && '🎬'}
                       </span>
-                      <span>{type === 'ALL' ? 'All Items' : type.replace('_', ' ')}</span>
+                      <span>{type === 'ALL' ? t('allMediaTypes') : type.replace('_', ' ')}</span>
                       <span
                         className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
                           selectedMediaType === type ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-600'
@@ -865,7 +873,7 @@ function AdminDashboardContent() {
                   <div className="relative flex-1 md:w-64">
                     <input
                       type="text"
-                      placeholder="Search title or filename..."
+                      placeholder={t('searchPlaceholder')}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="w-full pl-8 pr-3 py-1.5 text-xs border border-[#8c8f94] rounded-md focus:outline-none focus:border-[#2271b1] bg-white"
@@ -910,20 +918,20 @@ function AdminDashboardContent() {
               {selectedPhotoIds.size > 0 && (
                 <div className="bg-pink-50 border border-pink-200 px-4 py-2.5 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs animate-fadeIn">
                   <span className="font-semibold text-pink-900">
-                    Selected <strong>{selectedPhotoIds.size}</strong> item(s)
+                    {t('itemsSelected').replace('mục', selectedPhotoIds.size.toString()).replace('item(s)', selectedPhotoIds.size.toString())} (<strong>{selectedPhotoIds.size}</strong>)
                   </span>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={toggleSelectAll}
                       className="text-gray-600 hover:underline cursor-pointer"
                     >
-                      {selectedPhotoIds.size === filteredPhotos.length ? 'Deselect All' : 'Select All'}
+                      {selectedPhotoIds.size === filteredPhotos.length ? t('deselectAll') : t('selectAll')}
                     </button>
                     <button
                       onClick={triggerBulkDelete}
                       className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-sm cursor-pointer"
                     >
-                      🗑️ Delete Selected ({selectedPhotoIds.size})
+                      🗑️ {t('deleteSelected')} ({selectedPhotoIds.size})
                     </button>
                   </div>
                 </div>
@@ -947,13 +955,11 @@ function AdminDashboardContent() {
 
               {/* Empty State */}
               {!initialLoading && filteredPhotos.length === 0 && (
-                <div className="bg-white border border-[#c3c4c7] rounded-lg p-12 text-center my-6">
-                  <div className="text-4xl mb-2">📸</div>
-                  <h3 className="text-base font-bold text-gray-800">No media items found</h3>
-                  <p className="text-xs text-gray-500 max-w-sm mx-auto mt-1 mb-4">
-                    {searchQuery
-                      ? `No files matching "${searchQuery}". Try clearing your search filter.`
-                      : `No items uploaded under media type "${selectedMediaType}".`}
+                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-12 text-center space-y-3">
+                  <div className="text-4xl">📂</div>
+                  <div className="text-sm font-semibold text-gray-700">No media items found</div>
+                  <p className="text-xs text-gray-400 max-w-sm mx-auto">
+                    No files match your current category filter or search query. Upload files or clear filters to view item library.
                   </p>
                   <button
                     onClick={() => setShowUploadModal(true)}
@@ -972,13 +978,17 @@ function AdminDashboardContent() {
                     const isVideo = item.mediaType === 'VIDEO' || item.url.endsWith('.mp4');
 
                     return (
-                      <div
+                      <motion.div
                         key={item.id}
+                        layout="position"
+                        transition={{
+                          layout: { duration: 0.45, ease: [0.4, 0, 0.2, 1] },
+                        }}
                         draggable
-                        onDragStart={(e) => handleDragStart(e, item.id)}
-                        onDragOver={(e) => handleDragOver(e, item.id)}
-                        onDrop={(e) => handleDrop(e, item.id)}
-                        className={`group relative bg-white border rounded-lg overflow-hidden shadow-sm hover:shadow-md transition cursor-grab active:cursor-grabbing ${
+                        onDragStart={(e: any) => handleDragStart(e, item.id)}
+                        onDragOver={(e: any) => handleDragOver(e, item.id)}
+                        onDrop={(e: any) => handleDrop(e, item.id)}
+                        className={`group relative bg-white border rounded-lg overflow-hidden shadow-sm hover:shadow-md cursor-grab active:cursor-grabbing ${
                           isSelected ? 'ring-2 ring-[#2271b1] border-[#2271b1]' : 'border-gray-200'
                         } ${dragOverPhotoId === item.id ? 'border-2 border-dashed border-pink-500 scale-95' : ''}`}
                       >
@@ -988,7 +998,7 @@ function AdminDashboardContent() {
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleSelectPhoto(item.id)}
-                            className="w-4 h-4 rounded text-[#2271b1] focus:ring-[#2271b1] cursor-pointer shadow-sm"
+                            className="w-6 h-6 md:w-4 md:h-4 rounded text-[#2271b1] focus:ring-[#2271b1] cursor-pointer shadow-sm touch-manipulation"
                           />
                         </div>
 
@@ -1084,7 +1094,7 @@ function AdminDashboardContent() {
                             </span>
                           </div>
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })}
                 </div>
@@ -1119,6 +1129,7 @@ function AdminDashboardContent() {
                               type="checkbox"
                               checked={selectedPhotoIds.has(item.id)}
                               onChange={() => toggleSelectPhoto(item.id)}
+                              className="w-6 h-6 md:w-4 md:h-4 rounded text-[#2271b1] focus:ring-[#2271b1] cursor-pointer shadow-sm touch-manipulation"
                             />
                           </td>
                           <td className="py-2 px-3 font-mono font-bold text-gray-500">
@@ -1152,19 +1163,19 @@ function AdminDashboardContent() {
                               onClick={() => setPreviewPhotoIndex(idx)}
                               className="text-gray-600 hover:underline cursor-pointer"
                             >
-                              Preview
+                              {t('previewBtn')}
                             </button>
                             <button
                               onClick={() => handleDownloadMedia(item.url, `${item.title || 'photo'}.jpg`)}
                               className="text-[#2271b1] hover:underline cursor-pointer"
                             >
-                              Download
+                              {t('downloadBtn')}
                             </button>
                             <button
                               onClick={() => triggerDelete(item, 'photo')}
                               className="text-rose-600 hover:underline cursor-pointer"
                             >
-                              Delete
+                              {t('deleteBtn')}
                             </button>
                           </td>
                         </tr>
@@ -1179,6 +1190,13 @@ function AdminDashboardContent() {
           {/* TAB 2: BACKGROUND WALLPAPERS */}
           {activeTab === 'backgrounds' && (
             <div className="space-y-4">
+              {/* Subpage Breadcrumb Indicator */}
+              <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+                <span>Dashboard</span>
+                <span>/</span>
+                <span className="text-[#2271b1] font-bold">{t('backgroundWallpapersTitle')}</span>
+              </div>
+
               <div className="flex items-center justify-between pb-3 border-b border-[#c3c4c7]">
                 <div>
                   <h1 className="text-xl font-bold text-[#1d2327]">{t('backgroundWallpapersTitle')}</h1>
@@ -1269,6 +1287,13 @@ function AdminDashboardContent() {
           {/* TAB 3: REORDER & SWAP MODE */}
           {activeTab === 'reorder' && (
             <div className="space-y-4">
+              {/* Subpage Breadcrumb Indicator */}
+              <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+                <span>Dashboard</span>
+                <span>/</span>
+                <span className="text-[#2271b1] font-bold">{t('reorderSwapTitle')}</span>
+              </div>
+
               <div className="flex items-center justify-between pb-3 border-b border-[#c3c4c7]">
                 <div>
                   <h1 className="text-xl font-bold text-[#1d2327]">{t('reorderSwapTitle')}</h1>
@@ -1305,6 +1330,39 @@ function AdminDashboardContent() {
                   </div>
                 </div>
               )}
+
+              {/* Filter Chips Toolbar for Reorder Mode */}
+              <div className="bg-white border border-[#c3c4c7] p-3 rounded-lg shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['ALL', 'PHOTO', 'BIG_PHOTO', 'LANDSCAPE', 'VIDEO'] as const).map((type) => (
+                    <button
+                      key={type}
+                      onClick={() => setSelectedMediaType(type)}
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer border transition flex items-center gap-1 ${
+                        selectedMediaType === type
+                          ? 'bg-[#2271b1] text-white border-[#2271b1] shadow-sm'
+                          : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                      }`}
+                    >
+                      <span>
+                        {type === 'ALL' && '🌐'}
+                        {type === 'PHOTO' && '📷'}
+                        {type === 'BIG_PHOTO' && '🌟'}
+                        {type === 'LANDSCAPE' && '🏞️'}
+                        {type === 'VIDEO' && '🎬'}
+                      </span>
+                      <span>{type === 'ALL' ? t('allMediaTypes') : type.replace('_', ' ')}</span>
+                      <span
+                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                          selectedMediaType === type ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-600'
+                        }`}
+                      >
+                        {typeCounts[type]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               {/* Manual Swap Control Box */}
               <div className="bg-white border border-[#c3c4c7] p-4 rounded-lg shadow-sm">
@@ -1365,17 +1423,21 @@ function AdminDashboardContent() {
               {/* Interactive Visual Reorder Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
                 {photos.map((item, idx) => (
-                  <div
+                  <motion.div
                     key={item.id}
+                    layout="position"
+                    transition={{
+                      layout: { duration: 0.45, ease: [0.4, 0, 0.2, 1] },
+                    }}
                     data-photo-id={item.id}
                     draggable
-                    onDragStart={(e) => handleDragStart(e, item.id)}
-                    onDragOver={(e) => handleDragOver(e, item.id)}
-                    onDrop={(e) => handleDrop(e, item.id)}
+                    onDragStart={(e: any) => handleDragStart(e, item.id)}
+                    onDragOver={(e: any) => handleDragOver(e, item.id)}
+                    onDrop={(e: any) => handleDrop(e, item.id)}
                     onTouchStart={() => handleTouchStart(item.id)}
                     onTouchMove={handleTouchMove}
                     onTouchEnd={handleTouchEnd}
-                    className={`relative bg-white border-2 rounded-lg p-2 space-y-1 shadow-sm transition select-none touch-none cursor-grab active:cursor-grabbing hover:border-[#2271b1] ${
+                    className={`relative bg-white border-2 rounded-lg p-2 space-y-1 shadow-sm select-none touch-none cursor-grab active:cursor-grabbing hover:border-[#2271b1] ${
                       dragOverPhotoId === item.id ? 'border-pink-500 bg-pink-50 scale-95' : 'border-gray-200'
                     }`}
                   >
@@ -1393,7 +1455,7 @@ function AdminDashboardContent() {
                     <div className="text-[11px] font-medium text-gray-800 truncate pointer-events-none" title={item.title || item.url}>
                       {item.title || item.url.split('/').pop()}
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
             </div>
@@ -1402,6 +1464,13 @@ function AdminDashboardContent() {
           {/* TAB 4: SETTINGS & SESSION */}
           {activeTab === 'settings' && (
             <div className="space-y-4">
+              {/* Subpage Breadcrumb Indicator */}
+              <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+                <span>Dashboard</span>
+                <span>/</span>
+                <span className="text-[#2271b1] font-bold">{t('settingsTitle')}</span>
+              </div>
+
               <div className="flex items-center justify-between pb-3 border-b border-[#c3c4c7]">
                 <div>
                   <h1 className="text-xl font-bold text-[#1d2327]">{t('settingsTitle')}</h1>
@@ -1848,7 +1917,6 @@ function AdminDashboardContent() {
                 return updated.sort((a, b) => a.position - b.position);
               });
               setHasUnsavedReorder(true);
-              showToast('Swapped positions of 2 selected photos! Click "Save Positions" to apply.');
             }}
             className="px-5 py-2.5 bg-[#1d2327] hover:bg-black text-white font-semibold text-xs rounded-lg shadow-xl border border-gray-700 cursor-pointer flex items-center gap-2 transition"
           >
