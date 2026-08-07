@@ -225,15 +225,9 @@ function AdminDashboardContent() {
     setDragOverPhotoId(id);
   };
 
-  const handleDrop = (e: React.DragEvent, targetId: string) => {
-    e.preventDefault();
-    const sourceId = draggedPhotoId || e.dataTransfer.getData('text/plain');
-    setDraggedPhotoId(null);
-    setDragOverPhotoId(null);
+  const executeSwap = (sourceId: string, targetId: string) => {
+    if (!sourceId || !targetId || sourceId === targetId) return;
 
-    if (!sourceId || sourceId === targetId) return;
-
-    // Staging local swap
     setPhotos((prev) => {
       const idx1 = prev.findIndex((p) => p.id === sourceId);
       const idx2 = prev.findIndex((p) => p.id === targetId);
@@ -247,6 +241,40 @@ function AdminDashboardContent() {
 
     setHasUnsavedReorder(true);
     showToast('Positions changed locally. Click "Save Positions" to apply!');
+  };
+
+  const handleDrop = (e: React.DragEvent, targetId: string) => {
+    e.preventDefault();
+    const sourceId = draggedPhotoId || e.dataTransfer.getData('text/plain');
+    setDraggedPhotoId(null);
+    setDragOverPhotoId(null);
+    executeSwap(sourceId, targetId);
+  };
+
+  // Touch Event Handlers for Mobile & Tablet Drag & Drop
+  const handleTouchStart = (id: string) => {
+    setDraggedPhotoId(id);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!draggedPhotoId) return;
+    const touch = e.touches[0];
+    const element = document.elementFromPoint(touch.clientX, touch.clientY);
+    const cardEl = element?.closest('[data-photo-id]') as HTMLElement;
+    if (cardEl) {
+      const targetId = cardEl.getAttribute('data-photo-id');
+      if (targetId && targetId !== draggedPhotoId) {
+        setDragOverPhotoId(targetId);
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (draggedPhotoId && dragOverPhotoId) {
+      executeSwap(draggedPhotoId, dragOverPhotoId);
+    }
+    setDraggedPhotoId(null);
+    setDragOverPhotoId(null);
   };
 
   // Manual Dropdown Swap Handler (Staging)
@@ -598,6 +626,25 @@ function AdminDashboardContent() {
         </div>
       )}
 
+      {/* MOBILE BURGER NAVBAR (< 768px) */}
+      <div className="md:hidden bg-[#1d2327] text-white p-3 border-b border-gray-800 flex items-center justify-between shrink-0 z-30">
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => setMobileSidebarOpen(true)}
+            className="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-white cursor-pointer flex items-center justify-center text-lg border border-gray-700"
+            aria-label="Open Navigation Menu"
+          >
+            ☰
+          </button>
+          <span className="font-bold text-xs flex items-center gap-1.5">
+            <span>⚙️</span> Dashboard
+          </span>
+        </div>
+        <span className="text-[11px] font-mono text-pink-400 bg-pink-950/60 border border-pink-800/60 px-2 py-0.5 rounded-full font-bold uppercase">
+          {activeTab}
+        </span>
+      </div>
+
       {/* Main Admin Body Container */}
       <div className="flex flex-1 overflow-hidden relative">
         {/* DESKTOP SIDEBAR NAVIGATION (FIXED 240px WIDTH) */}
@@ -670,19 +717,19 @@ function AdminDashboardContent() {
               </div>
 
               <div className="p-3 text-[10px] uppercase tracking-wider text-gray-400 font-bold border-b border-gray-800">
-                Content Management
+                {t('contentManagement')}
               </div>
               <nav className="py-2 space-y-0.5">
-                {renderNavItem('photos', 'Media Library', '📸', photos.length)}
-                {renderNavItem('backgrounds', 'Background Wallpapers', '🖼️', backgrounds.length)}
-                {renderNavItem('reorder', 'Reorder & Swap Mode', '🔄', photos.length)}
+                {renderNavItem('photos', t('mediaLibrary'), '📸', photos.length)}
+                {renderNavItem('backgrounds', t('backgroundWallpapers'), '🖼️', backgrounds.length)}
+                {renderNavItem('reorder', t('reorderSwapMode'), '🔄', photos.length)}
               </nav>
 
               <div className="p-3 text-[10px] uppercase tracking-wider text-gray-400 font-bold border-b border-t border-gray-800 mt-2">
-                System & Utilities
+                {t('systemUtilities')}
               </div>
               <nav className="py-2 space-y-0.5">
-                {renderNavItem('settings', 'Settings & Session', '⚙️')}
+                {renderNavItem('settings', t('settingsSession'), '⚙️')}
               </nav>
 
               <div className="mt-auto border-t border-gray-800">
@@ -1310,11 +1357,15 @@ function AdminDashboardContent() {
                 {photos.map((item, idx) => (
                   <div
                     key={item.id}
+                    data-photo-id={item.id}
                     draggable
                     onDragStart={(e) => handleDragStart(e, item.id)}
                     onDragOver={(e) => handleDragOver(e, item.id)}
                     onDrop={(e) => handleDrop(e, item.id)}
-                    className={`relative bg-white border-2 rounded-lg p-2 space-y-1 shadow-sm transition cursor-grab active:cursor-grabbing hover:border-[#2271b1] ${
+                    onTouchStart={() => handleTouchStart(item.id)}
+                    onTouchMove={handleTouchMove}
+                    onTouchEnd={handleTouchEnd}
+                    className={`relative bg-white border-2 rounded-lg p-2 space-y-1 shadow-sm transition select-none touch-none cursor-grab active:cursor-grabbing hover:border-[#2271b1] ${
                       dragOverPhotoId === item.id ? 'border-pink-500 bg-pink-50 scale-95' : 'border-gray-200'
                     }`}
                   >
@@ -1325,11 +1376,11 @@ function AdminDashboardContent() {
                       <span>⋮⋮ Drag</span>
                     </div>
 
-                    <div className="w-full h-28 bg-black rounded overflow-hidden flex items-center justify-center">
-                      <img src={item.url} alt="" className="w-full h-full object-cover" />
+                    <div className="w-full h-28 bg-black rounded overflow-hidden flex items-center justify-center pointer-events-none">
+                      <img src={item.url} alt="" className="w-full h-full object-cover pointer-events-none" />
                     </div>
 
-                    <div className="text-[11px] font-medium text-gray-800 truncate" title={item.title || item.url}>
+                    <div className="text-[11px] font-medium text-gray-800 truncate pointer-events-none" title={item.title || item.url}>
                       {item.title || item.url.split('/').pop()}
                     </div>
                   </div>
