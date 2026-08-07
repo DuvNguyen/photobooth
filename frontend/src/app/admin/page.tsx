@@ -258,6 +258,7 @@ function AdminDashboardContent() {
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (!draggedPhotoId) return;
+    if (e.cancelable) e.preventDefault();
     const touch = e.touches[0];
     const element = document.elementFromPoint(touch.clientX, touch.clientY);
     const cardEl = element?.closest('[data-photo-id]') as HTMLElement;
