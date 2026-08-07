@@ -122,6 +122,8 @@ export default function PhotoboothPage() {
     }, 30);
   }, [bgUrl]);
   const [selectedModalUrl, setSelectedModalUrl] = useState<string | null>(null);
+  const [photoToDeleteId, setPhotoToDeleteId] = useState<string | null>(null);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
 
   // Pagination states
   const [gridPage, setGridPage] = useState(1);
@@ -221,13 +223,22 @@ export default function PhotoboothPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleDeletePhoto = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this photo?')) return;
+  const handleDeletePhoto = (id: string) => {
+    setDeleteConfirmInput('');
+    setPhotoToDeleteId(id);
+  };
+
+  const handleConfirmDeletePhoto = async () => {
+    if (!photoToDeleteId || deleteConfirmInput.trim() !== 'I will delete this picture') return;
+    const id = photoToDeleteId;
     try {
       await api.delete(`/photos/${id}`);
       fetchPhotos();
     } catch {
       setPhotos((prev) => prev.filter((p) => p.id !== id));
+    } finally {
+      setPhotoToDeleteId(null);
+      setDeleteConfirmInput('');
     }
   };
 
@@ -372,7 +383,7 @@ export default function PhotoboothPage() {
       />
 
       {/* MOBILE TOP STACK (< 1024px) - EXACT MATCH FOR SCREENSHOT 2 */}
-      <div className="lg:hidden w-full max-w-[414px] mx-auto px-2 mb-6 text-center">
+      <div className={`lg:hidden w-full max-w-[414px] mx-auto px-2 mb-6 text-center ${isAdmin ? 'pt-8' : ''}`}>
         <header>
           <h1 className="thank-you">Photobooth</h1>
         </header>
@@ -429,7 +440,7 @@ export default function PhotoboothPage() {
         </section>
       </div>
 
-      <div className="desktop-layout relative">
+      <div className={`desktop-layout relative ${isAdmin ? 'pt-8' : ''}`}>
         {/* Floating Random Shin-chan Stickers scattered like stars across the background */}
         <div className="hidden lg:block pointer-events-none">
           {[
@@ -739,6 +750,59 @@ export default function PhotoboothPage() {
               ⬇️ Tải Ảnh Gốc (Admin Only)
             </button>
           )}
+        </div>
+      )}
+
+      {/* DELETE CONFIRMATION MODAL WITH STRICT TEXT INPUT */}
+      {photoToDeleteId && (
+        <div className="fixed inset-0 z-[100000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-white rounded-2xl p-6 shadow-2xl border border-gray-200 text-center space-y-4 animate-scaleUp text-gray-900">
+            <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xl mx-auto">
+              ⚠️
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-gray-900">Confirm Photo Deletion</h3>
+              <p className="text-xs text-gray-600 mt-1">
+                Are you sure you want to delete this photo from Photobooth?
+              </p>
+              <p className="text-[11px] text-rose-600 font-semibold mt-2">
+                This action is permanent and purges files from Cloudinary CDN and Database.
+              </p>
+
+              <div className="mt-3 text-left">
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                  Type <span className="font-mono text-rose-600 font-bold select-all bg-rose-50 px-1 py-0.5 rounded border border-rose-200">I will delete this picture</span> to confirm:
+                </label>
+                <input
+                  type="text"
+                  value={deleteConfirmInput}
+                  onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                  placeholder="I will delete this picture"
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 font-mono text-gray-900 bg-white"
+                  autoFocus
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-center gap-3 pt-2">
+              <button
+                onClick={() => {
+                  setPhotoToDeleteId(null);
+                  setDeleteConfirmInput('');
+                }}
+                className="px-4 py-2 border border-gray-300 text-gray-700 text-xs font-semibold rounded-lg hover:bg-gray-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDeletePhoto}
+                disabled={deleteConfirmInput.trim() !== 'I will delete this picture'}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold rounded-lg shadow cursor-pointer transition duration-150"
+              >
+                Delete Permanently
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

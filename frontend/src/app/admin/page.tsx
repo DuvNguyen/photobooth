@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, useTranslation } from '../../context/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api } from '../../lib/api';
 
@@ -32,8 +32,21 @@ type TabType = 'photos' | 'backgrounds' | 'reorder' | 'settings';
 
 function AdminDashboardContent() {
   const { user, isAdmin, login, logout } = useAuth();
+  const { language, setLanguage, t } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  // react-grep dev tool: hold Ctrl/Cmd to see component names + file:line
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'development') return;
+    let cleanup: (() => void) | undefined;
+    (async () => {
+      const mod = await import('react-grep');
+      mod.init();
+      cleanup = mod.destroy;
+    })();
+    return () => cleanup?.();
+  }, []);
 
   // Active Tab synchronized with URL search params ?tab=...
   const tabFromUrl = (searchParams.get('tab') as TabType) || 'photos';
@@ -104,6 +117,7 @@ function AdminDashboardContent() {
     item?: PhotoItem | BackgroundItem;
     targetType?: 'photo' | 'background';
   }>({ isOpen: false });
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
 
   // Toast Notification state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -307,15 +321,18 @@ function AdminDashboardContent() {
 
   // Delete Action Confirm Trigger
   const triggerDelete = (item: PhotoItem | BackgroundItem, targetType: 'photo' | 'background') => {
+    setDeleteConfirmInput('');
     setDeleteDialog({ isOpen: true, isBulk: false, item, targetType });
   };
 
   const triggerBulkDelete = () => {
+    setDeleteConfirmInput('');
     setDeleteDialog({ isOpen: true, isBulk: true, targetType: 'photo' });
   };
 
   const handleConfirmDelete = async () => {
     if (!deleteDialog.isOpen) return;
+    if (deleteConfirmInput.trim() !== 'I will delete this picture') return;
 
     if (deleteDialog.isBulk) {
       const idsToDelete = Array.from(selectedPhotoIds);
@@ -352,6 +369,7 @@ function AdminDashboardContent() {
     }
 
     setDeleteDialog({ isOpen: false });
+    setDeleteConfirmInput('');
     if (previewPhotoIndex !== null) setPreviewPhotoIndex(null);
   };
 
@@ -580,69 +598,54 @@ function AdminDashboardContent() {
         </div>
       )}
 
-      {/* WORDPRESS CMS STYLE SIMPLE TOP BAR (32px / h-8 dark bar matching screenshot) */}
-      <header className="sticky top-0 z-50 h-8 bg-[#1d2327] text-gray-300 text-xs flex items-center justify-between px-3 font-sans shadow-sm select-none">
-        {/* LEFT ZONE: Mobile Hamburger + Site Title + Visit Site Link */}
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => setMobileSidebarOpen((prev) => !prev)}
-            className="md:hidden text-gray-400 hover:text-white cursor-pointer text-sm"
-            title="Toggle Menu"
-          >
-            ☰
-          </button>
-
-          <div
-            onClick={() => changeTab('photos')}
-            className="flex items-center gap-1.5 cursor-pointer hover:text-white transition font-semibold text-white text-xs"
-          >
-            <span className="text-sm">📸</span>
-            <span>Photobooth</span>
-          </div>
-
-          <button
-            onClick={() => router.push('/')}
-            className="hidden sm:flex items-center gap-1 text-gray-400 hover:text-[#72aee6] transition cursor-pointer text-[11px]"
-          >
-            <span>🏠</span>
-            <span>Visit Site</span>
-          </button>
-        </div>
-
-        {/* RIGHT ZONE: Howdy admin + Log Out */}
-        <div className="flex items-center gap-4 text-[11px]">
-          <span className="text-gray-400 hidden sm:inline">
-            Howdy, <strong className="text-white font-medium">{user?.username || 'admin'}</strong>
-          </span>
-
-          <button
-            onClick={logout}
-            className="text-gray-400 hover:text-[#d63638] transition cursor-pointer hover:underline"
-          >
-            Log Out
-          </button>
-        </div>
-      </header>
-
       {/* Main Admin Body Container */}
       <div className="flex flex-1 overflow-hidden relative">
         {/* DESKTOP SIDEBAR NAVIGATION (FIXED 240px WIDTH) */}
         <aside className="w-60 bg-[#1d2327] text-gray-300 text-sm flex-col shrink-0 border-r border-gray-800 hidden md:flex min-h-[calc(100vh-3rem)]">
           <div className="p-3 text-[10px] uppercase tracking-wider text-gray-400 font-bold border-b border-gray-800">
-            Content Management
+            {t('contentManagement')}
           </div>
           <nav className="py-2 space-y-0.5">
-            {renderNavItem('photos', 'Media Library', '📸', photos.length)}
-            {renderNavItem('backgrounds', 'Background Wallpapers', '🖼️', backgrounds.length)}
-            {renderNavItem('reorder', 'Reorder & Swap Mode', '🔄', photos.length)}
+            {renderNavItem('photos', t('mediaLibrary'), '📸', photos.length)}
+            {renderNavItem('backgrounds', t('backgroundWallpapers'), '🖼️', backgrounds.length)}
+            {renderNavItem('reorder', t('reorderSwapMode'), '🔄', photos.length)}
           </nav>
 
           <div className="p-3 text-[10px] uppercase tracking-wider text-gray-400 font-bold border-b border-t border-gray-800 mt-2">
-            System & Utilities
+            {t('systemUtilities')}
           </div>
           <nav className="py-2 space-y-0.5">
-            {renderNavItem('settings', 'Settings & Session', '⚙️')}
+            {renderNavItem('settings', t('settingsSession'), '⚙️')}
           </nav>
+
+          {/* BOTTOM: Visit Site + Log Out section */}
+          <div className="mt-auto border-t border-gray-800">
+            <div className="px-3 py-2 text-[10px] uppercase tracking-wider text-gray-400 font-bold">
+              {t('siteSession')}
+            </div>
+            <nav className="py-1 space-y-0.5">
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-gray-300 hover:text-white hover:bg-gray-800 transition cursor-pointer"
+              >
+                <span className="text-base">🏠</span>
+                <span>{t('visitSite')}</span>
+              </a>
+              <a
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  logout();
+                }}
+                className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-gray-300 hover:text-white hover:bg-gray-800 transition cursor-pointer"
+              >
+                <span className="text-base">↪</span>
+                <span>{t('logOut')}</span>
+              </a>
+            </nav>
+          </div>
         </aside>
 
         {/* MOBILE SIDEBAR DRAWER OVERLAY (< 768px) */}
@@ -681,6 +684,34 @@ function AdminDashboardContent() {
               <nav className="py-2 space-y-0.5">
                 {renderNavItem('settings', 'Settings & Session', '⚙️')}
               </nav>
+
+              <div className="mt-auto border-t border-gray-800">
+                <div className="px-3 py-2 text-[10px] uppercase tracking-wider text-gray-400 font-bold">
+                  Site & Session
+                </div>
+                <nav className="py-1 space-y-0.5">
+                  <a
+                    href="/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-gray-300 hover:text-white hover:bg-gray-800 transition cursor-pointer"
+                  >
+                    <span className="text-base">🏠</span>
+                    <span>Visit Site</span>
+                  </a>
+                  <a
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      logout();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-gray-300 hover:text-white hover:bg-gray-800 transition cursor-pointer"
+                  >
+                    <span className="text-base">↪</span>
+                    <span>Log Out</span>
+                  </a>
+                </nav>
+              </div>
             </div>
           </div>
         )}
@@ -1217,8 +1248,13 @@ function AdminDashboardContent() {
 
               {/* Quick Swap Dropdown Form */}
               <div className="bg-white border border-[#c3c4c7] p-4 rounded-lg shadow-sm">
-                <h2 className="text-sm font-bold text-[#1d2327] mb-3 pb-1 border-b border-gray-100 flex items-center gap-1.5">
-                  <span>🔄</span> Instant Dropdown Position Swap
+                <h2 className="text-sm font-bold text-[#1d2327] mb-3 pb-1 border-b border-gray-100 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <span>🔄</span> Instant Dropdown Position Swap
+                  </span>
+                  <span className="text-[11px] font-normal text-gray-500">
+                    Filter: <strong className="text-pink-600">{selectedMediaType}</strong>
+                  </span>
                 </h2>
                 <form onSubmit={handleManualSwap} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
                   <div>
@@ -1231,7 +1267,7 @@ function AdminDashboardContent() {
                       className="w-full px-3 py-1.5 text-xs border border-[#8c8f94] rounded-md bg-white font-mono"
                     >
                       <option value="">-- Select Item 1 --</option>
-                      {photos.map((p) => (
+                      {filteredPhotos.map((p) => (
                         <option key={p.id} value={p.id}>
                           #{p.position} - {p.title || p.url.split('/').pop()} ({p.mediaType})
                         </option>
@@ -1249,7 +1285,7 @@ function AdminDashboardContent() {
                       className="w-full px-3 py-1.5 text-xs border border-[#8c8f94] rounded-md bg-white font-mono"
                     >
                       <option value="">-- Select Item 2 --</option>
-                      {photos.map((p) => (
+                      {filteredPhotos.map((p) => (
                         <option key={p.id} value={p.id}>
                           #{p.position} - {p.title || p.url.split('/').pop()} ({p.mediaType})
                         </option>
@@ -1307,10 +1343,58 @@ function AdminDashboardContent() {
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[#c3c4c7]">
                 <div>
-                  <h1 className="text-xl font-bold text-[#1d2327]">Settings & Session Overview</h1>
+                  <h1 className="text-xl font-bold text-[#1d2327]">{t('settingsTitle')}</h1>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    View active authentication session details, JWT token expiry, and system server status.
+                    {t('settingsSub')}
                   </p>
+                </div>
+              </div>
+
+              {/* Language Selection Card */}
+              <div className="bg-white border border-[#c3c4c7] rounded-lg p-5 shadow-sm space-y-4">
+                <h2 className="text-sm font-bold text-gray-900 pb-2 border-b border-gray-100 flex items-center gap-2">
+                  <span>🌐</span> {t('languagePreference')}
+                </h2>
+                <p className="text-xs text-gray-600">
+                  {t('selectLanguageSub')}
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <button
+                    onClick={() => setLanguage('en')}
+                    className={`p-4 rounded-xl border-2 text-left transition flex items-center justify-between cursor-pointer ${
+                      language === 'en'
+                        ? 'border-pink-500 bg-pink-50/50 shadow-sm'
+                        : 'border-gray-200 hover:border-pink-200 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl">🇺🇸</span>
+                      <div>
+                        <div className="text-xs font-bold text-gray-900">{t('english')}</div>
+                        <div className="text-[11px] text-gray-500">English Interface</div>
+                      </div>
+                    </div>
+                    {language === 'en' && <span className="text-pink-600 font-bold text-sm">✓</span>}
+                  </button>
+
+                  <button
+                    onClick={() => setLanguage('vi')}
+                    className={`p-4 rounded-xl border-2 text-left transition flex items-center justify-between cursor-pointer ${
+                      language === 'vi'
+                        ? 'border-pink-500 bg-pink-50/50 shadow-sm'
+                        : 'border-gray-200 hover:border-pink-200 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl">🇻🇳</span>
+                      <div>
+                        <div className="text-xs font-bold text-gray-900">{t('vietnamese')}</div>
+                        <div className="text-[11px] text-gray-500">Giao diện Tiếng Việt</div>
+                      </div>
+                    </div>
+                    {language === 'vi' && <span className="text-pink-600 font-bold text-sm">✓</span>}
+                  </button>
                 </div>
               </div>
 
@@ -1318,21 +1402,21 @@ function AdminDashboardContent() {
                 {/* Session Card */}
                 <div className="bg-white border border-[#c3c4c7] rounded-lg p-5 shadow-sm space-y-3">
                   <h2 className="text-sm font-bold text-gray-900 pb-2 border-b border-gray-100 flex items-center gap-2">
-                    <span>🔐</span> Active Authentication Session
+                    <span>🔐</span> {t('activeAuthSession')}
                   </h2>
                   <div className="space-y-2 text-xs font-mono">
                     <div className="flex justify-between py-1 border-b border-gray-50">
-                      <span className="text-gray-500">Logged User:</span>
+                      <span className="text-gray-500">{t('loggedUser')}:</span>
                       <span className="font-bold text-gray-900">{user?.username || 'admin'}</span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-gray-50">
-                      <span className="text-gray-500">User Role:</span>
+                      <span className="text-gray-500">{t('userRole')}:</span>
                       <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded text-[10px]">
                         ADMIN
                       </span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-gray-50">
-                      <span className="text-gray-500">Session Status:</span>
+                      <span className="text-gray-500">{t('sessionStatus')}:</span>
                       <span className="font-bold text-emerald-600">Active (Continuous)</span>
                     </div>
                   </div>
@@ -1342,7 +1426,7 @@ function AdminDashboardContent() {
                       onClick={logout}
                       className="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-md shadow transition cursor-pointer"
                     >
-                      Log Out of Admin Dashboard
+                      {t('logOutDashboard')}
                     </button>
                   </div>
                 </div>
@@ -1350,23 +1434,23 @@ function AdminDashboardContent() {
                 {/* System Card */}
                 <div className="bg-white border border-[#c3c4c7] rounded-lg p-5 shadow-sm space-y-3">
                   <h2 className="text-sm font-bold text-gray-900 pb-2 border-b border-gray-100 flex items-center gap-2">
-                    <span>⚡</span> System Infrastructure
+                    <span>⚡</span> {t('systemInfrastructure')}
                   </h2>
                   <div className="space-y-2 text-xs font-mono">
                     <div className="flex justify-between py-1 border-b border-gray-50">
-                      <span className="text-gray-500">Backend Server:</span>
+                      <span className="text-gray-500">{t('backendServer')}:</span>
                       <span className="text-gray-800 font-bold">NestJS (Port 3000)</span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-gray-50">
-                      <span className="text-gray-500">Database System:</span>
+                      <span className="text-gray-500">{t('databaseSystem')}:</span>
                       <span className="text-emerald-700 font-bold">Neon PostgreSQL Cloud</span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-gray-50">
-                      <span className="text-gray-500">Media CDN Storage:</span>
+                      <span className="text-gray-500">{t('mediaCdnStorage')}:</span>
                       <span className="text-sky-700 font-bold">Cloudinary</span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-gray-50">
-                      <span className="text-gray-500">Cloudinary Folder:</span>
+                      <span className="text-gray-500">{t('cloudinaryFolder')}:</span>
                       <span className="bg-gray-100 px-2 py-0.5 rounded text-gray-800">
                         photobooth-online
                       </span>
@@ -1642,18 +1726,36 @@ function AdminDashboardContent() {
               <p className="text-[11px] text-rose-600 font-semibold mt-2">
                 This action is permanent and purges files from Cloudinary CDN and Database.
               </p>
+
+              <div className="mt-3 text-left">
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                  Type <span className="font-mono text-rose-600 font-bold select-all bg-rose-50 px-1 py-0.5 rounded border border-rose-200">I will delete this picture</span> to confirm:
+                </label>
+                <input
+                  type="text"
+                  value={deleteConfirmInput}
+                  onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                  placeholder="I will delete this picture"
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 font-mono"
+                  autoFocus
+                />
+              </div>
             </div>
 
             <div className="flex justify-center gap-3 pt-2">
               <button
-                onClick={() => setDeleteDialog({ isOpen: false })}
+                onClick={() => {
+                  setDeleteDialog({ isOpen: false });
+                  setDeleteConfirmInput('');
+                }}
                 className="px-4 py-2 border border-gray-300 text-gray-700 text-xs font-semibold rounded-lg hover:bg-gray-50 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmDelete}
-                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg shadow cursor-pointer"
+                disabled={deleteConfirmInput.trim() !== 'I will delete this picture'}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold rounded-lg shadow cursor-pointer transition duration-150"
               >
                 Delete Permanently
               </button>

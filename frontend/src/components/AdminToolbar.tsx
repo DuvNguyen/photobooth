@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, useTranslation } from '../context/AuthContext';
 import { UploadModal } from './UploadModal';
 import { PositionSwapModal } from './PositionSwapModal';
 import { BackgroundManagerModal } from './BackgroundManagerModal';
@@ -22,6 +22,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
   onRefreshBackgrounds,
 }) => {
   const { user, isAdmin, logout } = useAuth();
+  const { language, setLanguage, t } = useTranslation();
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isSwapOpen, setIsSwapOpen] = useState(false);
   const [isBgOpen, setIsBgOpen] = useState(false);
@@ -30,9 +31,9 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
 
   return (
     <>
-      {/* SIMPLE DARK ADMIN TOOLBAR (NO PINK BACKGROUND) */}
-      <div className="sticky top-0 z-50 bg-[#1d2327] text-gray-300 shadow-md py-1.5 px-4 border-b border-gray-800 text-xs font-sans select-none">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      {/* SIMPLE DARK ADMIN TOOLBAR (MAXIMUM Z-INDEX TO OVERLAY SCROLLBAR) */}
+      <div className="fixed inset-x-0 top-0 z-[2147483647] w-full bg-[#1d2327] text-gray-300 shadow-md py-1.5 px-4 border-b border-gray-800 text-xs font-sans select-none">
+        <div className="w-full flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="text-white font-semibold flex items-center gap-1.5">
               <span>📸</span> Photobooth
@@ -49,7 +50,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
               className="text-gray-300 hover:text-white flex items-center gap-1 transition cursor-pointer"
             >
               <UploadCloud className="w-3.5 h-3.5 text-pink-400" />
-              <span>Upload Media</span>
+              <span>{t('uploadMedia')}</span>
             </button>
 
             <button
@@ -57,7 +58,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
               className="text-gray-300 hover:text-white flex items-center gap-1 transition cursor-pointer"
             >
               <ArrowLeftRight className="w-3.5 h-3.5 text-amber-400" />
-              <span>Switch Positions</span>
+              <span>{t('reorderSwapMode')}</span>
             </button>
 
             <button
@@ -65,7 +66,17 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
               className="text-gray-300 hover:text-white flex items-center gap-1 transition cursor-pointer"
             >
               <Image className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Backgrounds</span>
+              <span>{t('backgroundWallpapers')}</span>
+            </button>
+
+            {/* Quick Language Toggle */}
+            <button
+              onClick={() => setLanguage(language === 'en' ? 'vi' : 'en')}
+              className="px-2 py-0.5 rounded bg-gray-800 hover:bg-gray-700 text-pink-400 font-bold border border-gray-700 transition cursor-pointer flex items-center gap-1 text-[10px]"
+              title="Toggle Language"
+            >
+              <span>🌐</span>
+              <span>{language === 'en' ? 'EN' : 'VI'}</span>
             </button>
 
             <a
@@ -81,7 +92,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
               title="Logout session"
             >
               <LogOut className="w-3.5 h-3.5 inline mr-0.5" />
-              <span>Log Out</span>
+              <span>{t('logOut')}</span>
             </button>
           </div>
         </div>

@@ -15,6 +15,13 @@ export class PhotosService {
     private cloudinaryService: CloudinaryService,
   ) {}
 
+  private getFolderForMediaType(mediaType: MediaType): string {
+    if (mediaType === MediaType.BIG_PHOTO || mediaType === MediaType.LANDSCAPE || mediaType === MediaType.VIDEO) {
+      return 'photobooth-online/big-photo';
+    }
+    return 'photobooth-online/photo';
+  }
+
   async findAll(): Promise<Photo[]> {
     return this.photoRepository.find({
       order: {
@@ -46,8 +53,10 @@ export class PhotosService {
       mediaType = MediaType.VIDEO;
     }
 
-    // Upload to Cloudinary
-    const { url, publicId } = await this.cloudinaryService.uploadFile(file);
+    const folder = this.getFolderForMediaType(mediaType);
+
+    // Upload to Cloudinary with target folder
+    const { url, publicId } = await this.cloudinaryService.uploadFile(file, folder);
 
     // Get max current position
     const maxPosResult = await this.photoRepository

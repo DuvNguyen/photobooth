@@ -7,6 +7,7 @@ export declare class PhotosService {
     private cloudinaryService;
     private readonly logger;
     constructor(photoRepository: Repository<Photo>, cloudinaryService: CloudinaryService);
+    private getFolderForMediaType;
     findAll(): Promise<Photo[]>;
     findOne(id: string): Promise<Photo>;
     uploadPhoto(file: Express.Multer.File, title?: string, mediaType?: MediaType): Promise<Photo>;

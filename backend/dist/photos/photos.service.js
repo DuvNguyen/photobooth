@@ -27,6 +27,12 @@ let PhotosService = PhotosService_1 = class PhotosService {
         this.photoRepository = photoRepository;
         this.cloudinaryService = cloudinaryService;
     }
+    getFolderForMediaType(mediaType) {
+        if (mediaType === photo_entity_1.MediaType.BIG_PHOTO || mediaType === photo_entity_1.MediaType.LANDSCAPE || mediaType === photo_entity_1.MediaType.VIDEO) {
+            return 'photobooth-online/big-photo';
+        }
+        return 'photobooth-online/photo';
+    }
     async findAll() {
         return this.photoRepository.find({
             order: {
@@ -49,7 +55,8 @@ let PhotosService = PhotosService_1 = class PhotosService {
         if (file.mimetype.startsWith('video/')) {
             mediaType = photo_entity_1.MediaType.VIDEO;
         }
-        const { url, publicId } = await this.cloudinaryService.uploadFile(file);
+        const folder = this.getFolderForMediaType(mediaType);
+        const { url, publicId } = await this.cloudinaryService.uploadFile(file, folder);
         const maxPosResult = await this.photoRepository
             .createQueryBuilder('photo')
             .select('MAX(photo.position)', 'max')

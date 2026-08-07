@@ -27,37 +27,35 @@ const defaultPhotos = [
   { file: 'photobooth2.JPG', mediaType: 'PHOTO' },
   { file: 'photobooth3.png', mediaType: 'PHOTO' },
   { file: 'photobooth4.png', mediaType: 'PHOTO' },
-  { file: 'photobooth5.JPG', mediaType: 'PHOTO' },
-  { file: 'photobooth6.JPG', mediaType: 'PHOTO' },
-  { file: 'photobooth7.JPG', mediaType: 'PHOTO' },
   { file: 'photobooth8.JPG', mediaType: 'PHOTO' },
   { file: 'photobooth9.JPG', mediaType: 'PHOTO' },
   { file: 'photobooth10.JPG', mediaType: 'PHOTO' },
-  { file: 'photobooth11.JPG', mediaType: 'PHOTO' },
-  { file: 'photobooth12.JPG', mediaType: 'PHOTO' },
-  { file: 'photobooth13.JPG', mediaType: 'PHOTO' },
-  { file: 'photobooth14.JPG', mediaType: 'PHOTO' },
+  { file: 'photobooth5.JPG', mediaType: 'PHOTO' },
   { file: 'photobooth15.JPG', mediaType: 'PHOTO' },
   { file: 'photobooth16.JPG', mediaType: 'PHOTO' },
-  { file: 'photobooth17.JPG', mediaType: 'PHOTO' },
   { file: 'photobooth18.JPG', mediaType: 'PHOTO' },
   { file: 'photobooth19.JPG', mediaType: 'PHOTO' },
-  { file: 'photobooth20.JPG', mediaType: 'PHOTO' },
+  { file: 'photobooth22.JPG', mediaType: 'PHOTO' },
+  { file: 'photobooth23.JPG', mediaType: 'PHOTO' },
+  { file: 'photobooth24.JPG', mediaType: 'PHOTO' },
+  { file: 'photobooth25.JPG', mediaType: 'PHOTO' },
+  { file: 'photoboothSingle1.JPG', mediaType: 'PHOTO' },
+  { file: 'photoboothSingle2.JPG', mediaType: 'PHOTO' },
+  { file: 'photobooth27.JPG', mediaType: 'PHOTO' },
+  { file: 'photobooth28.JPG', mediaType: 'PHOTO' },
+  { file: 'photobooth30.JPG', mediaType: 'PHOTO' },
 
-  { file: 'photoboothSingle1.JPG', mediaType: 'BIG_PHOTO' },
-  { file: 'photoboothSingle2.JPG', mediaType: 'BIG_PHOTO' },
-  { file: 'photoboothSingle3.JPG', mediaType: 'BIG_PHOTO' },
-
+  { file: 'photobooth6.JPG', mediaType: 'BIG_PHOTO' },
+  { file: 'photobooth7.JPG', mediaType: 'BIG_PHOTO' },
+  { file: 'photobooth11.JPG', mediaType: 'BIG_PHOTO' },
+  { file: 'photobooth12.JPG', mediaType: 'BIG_PHOTO' },
+  { file: 'photobooth13.JPG', mediaType: 'BIG_PHOTO' },
+  { file: 'photobooth17.JPG', mediaType: 'BIG_PHOTO' },
+  { file: 'photobooth20.JPG', mediaType: 'BIG_PHOTO' },
+  { file: 'photobooth14.JPG', mediaType: 'LANDSCAPE' },
   { file: 'photobooth21.mp4', mediaType: 'VIDEO' },
-  { file: 'photobooth22.JPG', mediaType: 'BIG_PHOTO' },
-  { file: 'photobooth23.JPG', mediaType: 'BIG_PHOTO' },
-  { file: 'photobooth24.JPG', mediaType: 'BIG_PHOTO' },
-  { file: 'photobooth25.JPG', mediaType: 'BIG_PHOTO' },
   { file: 'photobooth26.JPG', mediaType: 'BIG_PHOTO' },
-  { file: 'photobooth27.JPG', mediaType: 'BIG_PHOTO' },
-  { file: 'photobooth28.JPG', mediaType: 'BIG_PHOTO' },
   { file: 'photobooth29.JPG', mediaType: 'BIG_PHOTO' },
-  { file: 'photobooth30.JPG', mediaType: 'BIG_PHOTO' },
   { file: 'photobooth31.JPG', mediaType: 'BIG_PHOTO' },
 ];
 
@@ -116,11 +114,14 @@ async function runSeed() {
 
     const isVideo = item.mediaType === 'VIDEO' || item.file.endsWith('.mp4');
     const resourceType = isVideo ? 'video' : 'image';
+    const folder = (item.mediaType === 'BIG_PHOTO' || item.mediaType === 'LANDSCAPE' || item.mediaType === 'VIDEO')
+      ? 'photobooth-online/big-photo'
+      : 'photobooth-online/photo';
 
     try {
-      console.log(`⏳ Uploading ${item.file} (${resourceType})...`);
+      console.log(`⏳ Uploading ${item.file} (${resourceType}) to ${folder}...`);
       const result = await cloudinary.uploader.upload(filePath, {
-        folder: 'photobooth-online',
+        folder,
         resource_type: resourceType,
       });
 
