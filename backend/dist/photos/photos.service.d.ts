@@ -1,3 +1,4 @@
+import { OnModuleInit } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { Photo, MediaType } from '../entities/photo.entity';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
