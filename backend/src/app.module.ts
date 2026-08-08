@@ -9,6 +9,9 @@ import { AuthModule } from './auth/auth.module';
 import { PhotosModule } from './photos/photos.module';
 import { BackgroundsModule } from './backgrounds/backgrounds.module';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
+import { HealthModule } from './health/health.module';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
 
 @Module({
   imports: [
@@ -48,5 +51,7 @@ import { CloudinaryModule } from './cloudinary/cloudinary.module';
     BackgroundsModule,
     CloudinaryModule,
   ],
+  controllers: [AppController],
+  providers: [AppService],
 })
 export class AppModule {}

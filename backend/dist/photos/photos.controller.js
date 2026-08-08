@@ -28,6 +28,10 @@ let PhotosController = class PhotosController {
         return this.photosService.findAll();
     }
     async findOne(id) {
+        const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+        if (!uuidRegex.test(id)) {
+            throw new common_1.NotFoundException(`Photo with ID ${id} not found`);
+        }
         return this.photosService.findOne(id);
     }
     async uploadPhoto(file, title, mediaType) {

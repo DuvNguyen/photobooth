@@ -27,6 +27,28 @@ let PhotosService = PhotosService_1 = class PhotosService {
         this.photoRepository = photoRepository;
         this.cloudinaryService = cloudinaryService;
     }
+    async onModuleInit() {
+        await this.normalizeCategoryPositions();
+    }
+    async normalizeCategoryPositions() {
+        try {
+            const allPhotos = await this.photoRepository.find({
+                order: { position: 'ASC', createdAt: 'ASC' },
+            });
+            const photoItems = allPhotos.filter((p) => p.mediaType === photo_entity_1.MediaType.PHOTO || !p.mediaType);
+            const otherItems = allPhotos.filter((p) => p.mediaType && p.mediaType !== photo_entity_1.MediaType.PHOTO);
+            const ordered = [...photoItems, ...otherItems];
+            for (let i = 0; i < ordered.length; i++) {
+                if (ordered[i].position !== i + 1) {
+                    await this.photoRepository.update(ordered[i].id, { position: i + 1 });
+                }
+            }
+            this.logger.log('Successfully normalized category photo positions (PHOTO followed by OTHERS)');
+        }
+        catch (err) {
+            this.logger.warn(`Could not normalize photo positions: ${err.message}`);
+        }
+    }
     getFolderForMediaType(mediaType) {
         if (mediaType === photo_entity_1.MediaType.BIG_PHOTO || mediaType === photo_entity_1.MediaType.LANDSCAPE || mediaType === photo_entity_1.MediaType.VIDEO) {
             return 'photobooth-online/big-photo';
@@ -42,7 +64,10 @@ let PhotosService = PhotosService_1 = class PhotosService {
         });
     }
     async findOne(id) {
-        const photo = await this.photoRepository.findOne({ where: { id } });
+        if (!id || id === 'health') {
+            throw new common_1.NotFoundException(`Photo with ID ${id} not found`);
+        }
+        const photo = await this.photoRepository.findOne({ where: { id } }).catch(() => null);
         if (!photo) {
             throw new common_1.NotFoundException(`Photo with ID ${id} not found`);
         }
@@ -57,11 +82,30 @@ let PhotosService = PhotosService_1 = class PhotosService {
         }
         const folder = this.getFolderForMediaType(mediaType);
         const { url, publicId } = await this.cloudinaryService.uploadFile(file, folder);
-        const maxPosResult = await this.photoRepository
-            .createQueryBuilder('photo')
-            .select('MAX(photo.position)', 'max')
-            .getRawOne();
-        const newPosition = (maxPosResult && maxPosResult.max !== null) ? Number(maxPosResult.max) + 1 : 0;
+        const isPhotoGroup = mediaType === photo_entity_1.MediaType.PHOTO;
+        let newPosition = 1;
+        if (isPhotoGroup) {
+            const lastPhoto = await this.photoRepository
+                .createQueryBuilder('photo')
+                .where('photo.mediaType = :type OR photo.mediaType IS NULL', { type: photo_entity_1.MediaType.PHOTO })
+                .orderBy('photo.position', 'DESC')
+                .getOne();
+            const insertPos = lastPhoto ? lastPhoto.position + 1 : 1;
+            await this.photoRepository
+                .createQueryBuilder()
+                .update(photo_entity_1.Photo)
+                .set({ position: () => 'position + 1' })
+                .where('position >= :insertPos', { insertPos })
+                .execute();
+            newPosition = insertPos;
+        }
+        else {
+            const maxResult = await this.photoRepository
+                .createQueryBuilder('photo')
+                .select('MAX(photo.position)', 'max')
+                .getRawOne();
+            newPosition = (maxResult && maxResult.max !== null) ? Number(maxResult.max) + 1 : 1;
+        }
         const newPhoto = this.photoRepository.create({
             title: title || '',
             url,

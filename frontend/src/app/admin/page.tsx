@@ -99,11 +99,17 @@ function AdminDashboardContent() {
   // Lightbox Preview Modal
   const [previewPhotoIndex, setPreviewPhotoIndex] = useState<number | null>(null);
 
-  // Drag and Drop Swap state
+  // Drag and Drop Swap & Motion Gap state
   const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
   const [dragOverPhotoId, setDragOverPhotoId] = useState<string | null>(null);
   const [invalidDragOverId, setInvalidDragOverId] = useState<string | null>(null); // Invalid target feedback (different mediaType)
   const [activeDragId, setActiveDragId] = useState<string | null>(null); // Lifted card ID
+  const [insertionGapIndex, setInsertionGapIndex] = useState<number | null>(null); // 800ms hold motion gap index
+  const [isOverCancelZone, setIsOverCancelZone] = useState<boolean>(false); // Top Cancel Zone hover state
+  const isOverCancelZoneRef = useRef<boolean>(false);
+  const insertionGapIndexRef = useRef<number | null>(null);
+  const gapTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const hoverGapIdxRef = useRef<number | null>(null);
   const [pressingCardId, setPressingCardId] = useState<string | null>(null); // Pre-activation visual cue during hold
   const [tapReorderMode, setTapReorderMode] = useState<boolean>(false); // Accessible Tap-to-Swap Mode toggle
   const [tapSelectedId, setTapSelectedId] = useState<string | null>(null); // Selected photo in Tap Mode
@@ -191,11 +197,15 @@ function AdminDashboardContent() {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  // Fetch photos
+  // Fetch photos with PHOTO category grouping
   const fetchPhotos = useCallback(async () => {
     try {
       const { data } = await api.get('/photos');
-      if (Array.isArray(data)) setPhotos(data);
+      if (Array.isArray(data)) {
+        const photoGroup = data.filter((p: any) => !p.mediaType || p.mediaType === 'PHOTO').sort((a: any, b: any) => a.position - b.position);
+        const otherGroup = data.filter((p: any) => p.mediaType && p.mediaType !== 'PHOTO').sort((a: any, b: any) => a.position - b.position);
+        setPhotos([...photoGroup, ...otherGroup]);
+      }
     } catch (err) {
       console.error('Fetch photos failed', err);
     } finally {
@@ -333,6 +343,29 @@ function AdminDashboardContent() {
     }
   };
 
+  const resetDragState = useCallback(() => {
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
+    touchTimerRef.current = null;
+    gapTimerRef.current = null;
+    hoverGapIdxRef.current = null;
+    insertionGapIndexRef.current = null;
+    isOverCancelZoneRef.current = false;
+
+    setDraggedPhotoId(null);
+    setActiveDragId(null);
+    setDragOverPhotoId(null);
+    setInvalidDragOverId(null);
+    setInsertionGapIndex(null);
+    setPressingCardId(null);
+    setIsOverCancelZone(false);
+    setTouchPos(null);
+    touchPosRef.current = null;
+    touchStartPosRef.current = null;
+    clearTargetHighlight();
+    stopAutoScroll();
+  }, []);
+
   // Window non-passive touchmove event listener during active drag mode (Part A1 & B1/B2/B4)
   useEffect(() => {
     if (!activeDragId) return;
@@ -360,6 +393,23 @@ function AdminDashboardContent() {
 
           // Target detection via elementFromPoint with direct DOM class highlight (zero React re-renders)
           const element = document.elementFromPoint(pos.x, pos.y);
+          const isCancel = Boolean(element?.closest('[data-cancel-zone="true"]') || pos.y < 80);
+
+          if (isOverCancelZoneRef.current !== isCancel) {
+            isOverCancelZoneRef.current = isCancel;
+            setIsOverCancelZone(isCancel);
+          }
+
+          if (isCancel) {
+            clearTargetHighlight();
+            if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
+            if (insertionGapIndexRef.current !== null) {
+              insertionGapIndexRef.current = null;
+              setInsertionGapIndex(null);
+            }
+            return;
+          }
+
           const cardEl = element?.closest('[data-photo-id]') as HTMLElement;
           if (cardEl) {
             const targetId = cardEl.getAttribute('data-photo-id');
@@ -372,8 +422,23 @@ function AdminDashboardContent() {
                 dragOverCardElRef.current = cardEl;
                 dragOverTargetIdRef.current = targetId;
 
-                if (sourceItem.mediaType === targetItem.mediaType) {
+                const isPhotoCategory = (type?: string) => !type || type === 'PHOTO';
+                const isSameSwapCategory = (type1?: string, type2?: string) => isPhotoCategory(type1) === isPhotoCategory(type2);
+
+                if (isSameSwapCategory(sourceItem.mediaType, targetItem.mediaType)) {
                   cardEl.classList.add('is-drag-over-target');
+
+                  // Detect 800ms Hold Gap Motion Trigger
+                  const targetIdx = photosRef.current.findIndex((p) => p.id === targetId);
+                  if (hoverGapIdxRef.current !== targetIdx) {
+                    hoverGapIdxRef.current = targetIdx;
+                    if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
+                    gapTimerRef.current = setTimeout(() => {
+                      insertionGapIndexRef.current = targetIdx;
+                      setInsertionGapIndex(targetIdx);
+                      if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+                    }, 800);
+                  }
                 } else {
                   cardEl.classList.add('is-invalid-drag-target');
                   const overlay = cardEl.querySelector('.invalid-target-overlay');
@@ -414,18 +479,53 @@ function AdminDashboardContent() {
     const targetItem = photos.find((p) => p.id === id);
 
     if (id !== draggedPhotoId && sourceItem && targetItem) {
-      if (sourceItem.mediaType === targetItem.mediaType) {
+      const isPhotoCategory = (type?: string) => !type || type === 'PHOTO';
+      const isSameSwapCategory = (type1?: string, type2?: string) => isPhotoCategory(type1) === isPhotoCategory(type2);
+
+      if (isSameSwapCategory(sourceItem.mediaType, targetItem.mediaType)) {
         setDragOverPhotoId(id);
         setInvalidDragOverId(null);
+
+        // Detect 800ms Hold Gap Motion Trigger
+        const targetIdx = photos.findIndex((p) => p.id === id);
+        if (hoverGapIdxRef.current !== targetIdx) {
+          hoverGapIdxRef.current = targetIdx;
+          if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
+          gapTimerRef.current = setTimeout(() => {
+            setInsertionGapIndex(targetIdx);
+            if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+          }, 800);
+        }
       } else {
         setDragOverPhotoId(null);
         setInvalidDragOverId(id);
+        if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
+        setInsertionGapIndex(null);
+        hoverGapIdxRef.current = null;
       }
     } else {
       setDragOverPhotoId(null);
       setInvalidDragOverId(null);
     }
     startAutoScrollIfNeeded(e.clientY);
+  };
+
+  const executeGapInsert = (sourceId: string, insertIdx: number) => {
+    setPhotos((prev) => {
+      const sourceIdx = prev.findIndex((p) => p.id === sourceId);
+      if (sourceIdx === -1) return prev;
+      const updated = [...prev];
+      const [removed] = updated.splice(sourceIdx, 1);
+      const targetIdx = sourceIdx < insertIdx ? insertIdx - 1 : insertIdx;
+      updated.splice(targetIdx, 0, removed);
+      return updated.map((item, index) => ({
+        ...item,
+        position: index + 1,
+      }));
+    });
+
+    setHasUnsavedReorder(true);
+    showToast('✨ Opened gap & inserted photo into position! Click "Save Positions" to apply.');
   };
 
   const executeSwap = (sourceId: string, targetId: string) => {
@@ -436,8 +536,12 @@ function AdminDashboardContent() {
 
     if (!sourceItem || !targetItem) return;
 
-    if (sourceItem.mediaType !== targetItem.mediaType) {
-      showToast(`⚠️ Cannot swap: Must be the same type (${sourceItem.mediaType})`);
+    const isPhotoCategory = (type?: string) => !type || type === 'PHOTO';
+    const isSameSwapCategory = (type1?: string, type2?: string) => isPhotoCategory(type1) === isPhotoCategory(type2);
+
+    if (!isSameSwapCategory(sourceItem.mediaType, targetItem.mediaType)) {
+      const categoryLabel = isPhotoCategory(sourceItem.mediaType) ? 'Grid Photo' : 'Others (Big/Landscape/Video)';
+      showToast(`⚠️ Cannot swap: ${categoryLabel} items can only swap with items of the same category.`);
       return;
     }
 
@@ -463,17 +567,25 @@ function AdminDashboardContent() {
 
   const handleDrop = (e: React.DragEvent, targetId: string) => {
     e.preventDefault();
-    stopAutoScroll();
+
+    if (isOverCancelZone) {
+      resetDragState();
+      showToast('❌ Cancelled drag operation');
+      return;
+    }
+
     const sourceId = draggedPhotoId || e.dataTransfer.getData('text/plain');
-    setDraggedPhotoId(null);
-    setActiveDragId(null);
-    setDragOverPhotoId(null);
-    setInvalidDragOverId(null);
-    setTouchPos(null);
-    executeSwap(sourceId, targetId);
+
+    if (insertionGapIndex !== null && sourceId) {
+      executeGapInsert(sourceId, insertionGapIndex);
+    } else if (sourceId && targetId) {
+      executeSwap(sourceId, targetId);
+    }
+
+    resetDragState();
 
     if (navigator.vibrate) {
-      navigator.vibrate(20); // 20ms haptic feedback on successful drop (Part C8)
+      navigator.vibrate(20);
     }
   };
 
@@ -524,26 +636,24 @@ function AdminDashboardContent() {
   };
 
   const handleTouchEnd = () => {
-    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
-    setPressingCardId(null);
-    stopAutoScroll();
-
-    const targetId = dragOverTargetIdRef.current;
-    clearTargetHighlight();
-
-    if (draggedPhotoId && targetId) {
-      executeSwap(draggedPhotoId, targetId);
-      if (navigator.vibrate) {
-        navigator.vibrate(20); // Part C8 drop vibration
-      }
+    if (isOverCancelZone) {
+      resetDragState();
+      showToast('❌ Cancelled drag operation');
+      return;
     }
 
-    setDraggedPhotoId(null);
-    setActiveDragId(null);
-    setDragOverPhotoId(null);
-    setInvalidDragOverId(null);
-    touchPosRef.current = null;
-    touchStartPosRef.current = null;
+    const sourceId = draggedPhotoId;
+    const targetId = dragOverTargetIdRef.current;
+
+    if (insertionGapIndex !== null && sourceId) {
+      executeGapInsert(sourceId, insertionGapIndex);
+      if (navigator.vibrate) navigator.vibrate(30);
+    } else if (sourceId && targetId) {
+      executeSwap(sourceId, targetId);
+      if (navigator.vibrate) navigator.vibrate(20);
+    }
+
+    resetDragState();
   };
 
   // Card click handler for Accessible Tap-to-Swap Mode (Part C5)
@@ -1738,9 +1848,27 @@ function AdminDashboardContent() {
                   const isInvalidTarget = invalidDragOverId === item.id; // Part C3: Invalid swap feedback
                   const isPressing = pressingCardId === item.id; // Part C2: Pre-activation cue
                   const isTapSelected = tapSelectedId === item.id; // Part C5: Tap mode selected
+                  const isInsertionGapHere = insertionGapIndex === idx;
 
                   return (
-                    <motion.div
+                    <React.Fragment key={item.id}>
+                      {/* Animated Gap Placeholder when 800ms Hold activates */}
+                      {isInsertionGapHere && (
+                        <motion.div
+                          key="insertion-placeholder"
+                          initial={{ scale: 0.7, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.7, opacity: 0 }}
+                          transition={{ duration: 0.25 }}
+                          className="col-span-1 border-2 border-dashed border-pink-500 bg-pink-100/90 rounded-xl p-3 flex flex-col items-center justify-center text-center text-pink-700 font-bold text-xs shadow-md animate-pulse space-y-1 min-h-[140px]"
+                        >
+                          <span className="text-2xl">✨ 📥</span>
+                          <span>Thả vào đây để chèn</span>
+                          <span className="text-[10px] text-pink-500 font-normal">Các ảnh bên phải đã dạt sang 1 vị trí</span>
+                        </motion.div>
+                      )}
+
+                      <motion.div
                       key={item.id}
                       layout={activeDragId ? false : "position"}
                       transition={{
@@ -1825,9 +1953,38 @@ function AdminDashboardContent() {
                         {item.title || item.url.split('/').pop()}
                       </div>
                     </motion.div>
+                  </React.Fragment>
                   );
                 })}
               </div>
+
+              {/* Top Drag-to-Cancel Zone Bar (Part C: Cancel Drag Gesture) */}
+              {activeDragId && (
+                <div
+                  id="drag-cancel-zone"
+                  data-cancel-zone="true"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsOverCancelZone(true);
+                    if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
+                    setInsertionGapIndex(null);
+                  }}
+                  onDragLeave={() => setIsOverCancelZone(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    resetDragState();
+                    showToast('❌ Cancelled drag operation');
+                  }}
+                  className={`fixed top-14 left-1/2 -translate-x-1/2 z-[999999] px-6 py-2.5 rounded-full font-bold text-xs shadow-2xl transition-all duration-200 flex items-center gap-2 border-2 select-none pointer-events-auto ${
+                    isOverCancelZone
+                      ? 'bg-rose-600 text-white border-white scale-110 ring-4 ring-rose-400/50 animate-bounce'
+                      : 'bg-rose-100 text-rose-900 border-rose-300 opacity-95 hover:opacity-100'
+                  }`}
+                >
+                  <span className="text-base font-black">✕</span>
+                  <span>{isOverCancelZone ? 'Thả ra để HỦY Thao Tác!' : 'Kéo vào đây để HỦY (Drop to Cancel)'}</span>
+                </div>
+              )}
 
               {/* Floating Dragged Image Portal under Finger (Mobile Touch - GPU Accelerated Direct DOM Ref Part B1/B3) */}
               {activeDragId && (() => {

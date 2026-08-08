@@ -65,18 +65,23 @@ let AuthService = AuthService_1 = class AuthService {
         this.configService = configService;
     }
     async onModuleInit() {
-        const userCount = await this.userRepository.count();
-        if (userCount === 0) {
-            const defaultUsername = this.configService.get('ADMIN_USERNAME') || 'admin';
-            const defaultPassword = this.configService.get('ADMIN_PASSWORD') || 'admin123';
-            const hashedPassword = await bcrypt.hash(defaultPassword, 10);
-            const admin = this.userRepository.create({
+        const defaultUsername = this.configService.get('ADMIN_USERNAME') || 'admin';
+        const defaultPassword = this.configService.get('ADMIN_PASSWORD') || 'admin123';
+        const hashedPassword = await bcrypt.hash(defaultPassword, 10);
+        let admin = await this.userRepository.findOne({ where: { username: defaultUsername } });
+        if (!admin) {
+            admin = this.userRepository.create({
                 username: defaultUsername,
                 password: hashedPassword,
                 role: user_entity_1.UserRole.ADMIN,
             });
             await this.userRepository.save(admin);
             this.logger.log(`Initialized default admin user: '${defaultUsername}'`);
+        }
+        else {
+            admin.password = hashedPassword;
+            await this.userRepository.save(admin);
+            this.logger.log(`Updated admin password for user: '${defaultUsername}'`);
         }
     }
     async login(loginDto) {

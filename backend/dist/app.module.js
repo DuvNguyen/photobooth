@@ -17,6 +17,8 @@ const auth_module_1 = require("./auth/auth.module");
 const photos_module_1 = require("./photos/photos.module");
 const backgrounds_module_1 = require("./backgrounds/backgrounds.module");
 const cloudinary_module_1 = require("./cloudinary/cloudinary.module");
+const app_controller_1 = require("./app.controller");
+const app_service_1 = require("./app.service");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -56,6 +58,8 @@ exports.AppModule = AppModule = __decorate([
             backgrounds_module_1.BackgroundsModule,
             cloudinary_module_1.CloudinaryModule,
         ],
+        controllers: [app_controller_1.AppController],
+        providers: [app_service_1.AppService],
     })
 ], AppModule);
 //# sourceMappingURL=app.module.js.map

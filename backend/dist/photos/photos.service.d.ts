@@ -2,11 +2,13 @@ import { Repository } from 'typeorm';
 import { Photo, MediaType } from '../entities/photo.entity';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { UpdatePhotoDto, ReorderItemDto, SwapPositionsDto } from './dto/photo.dto';
-export declare class PhotosService {
+export declare class PhotosService implements OnModuleInit {
     private photoRepository;
     private cloudinaryService;
     private readonly logger;
     constructor(photoRepository: Repository<Photo>, cloudinaryService: CloudinaryService);
+    onModuleInit(): Promise<void>;
+    normalizeCategoryPositions(): Promise<void>;
     private getFolderForMediaType;
     findAll(): Promise<Photo[]>;
     findOne(id: string): Promise<Photo>;

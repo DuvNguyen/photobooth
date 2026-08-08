@@ -25,7 +25,7 @@ export const PositionSwapModal: React.FC<PositionSwapModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const [selectedCategory, setSelectedCategory] = useState<'PHOTO' | 'BIG_PHOTO'>('PHOTO');
+  const [selectedCategory, setSelectedCategory] = useState<'PHOTO' | 'OTHERS'>('PHOTO');
   const [photo1Id, setPhoto1Id] = useState('');
   const [photo2Id, setPhoto2Id] = useState('');
   const [loading, setLoading] = useState(false);
@@ -33,15 +33,13 @@ export const PositionSwapModal: React.FC<PositionSwapModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Filter photos by category
+  // Filter photos by category (PHOTO vs OTHERS)
   const filteredPhotos = photos.filter((p) => {
+    const isPhoto = !p.mediaType || p.mediaType === 'PHOTO';
     if (selectedCategory === 'PHOTO') {
-      return p.mediaType === 'PHOTO' || !p.mediaType;
+      return isPhoto;
     }
-    if (selectedCategory === 'BIG_PHOTO') {
-      return p.mediaType === 'BIG_PHOTO';
-    }
-    return true; // ALL (cho phép LANDSCAPE, VIDEO hoặc bất kỳ loại nào)
+    return !isPhoto; // OTHERS (BIG_PHOTO, LANDSCAPE, VIDEO)
   });
 
   const handleSwap = async (e: React.FormEvent) => {
@@ -84,10 +82,10 @@ export const PositionSwapModal: React.FC<PositionSwapModalProps> = ({
           Switch Photo Positions
         </h3>
         <p className="text-xs text-gray-500 mb-4">
-          Select category to swap positions between items of the same type.
+          Select category to swap positions between items of the same category (Photo or Others).
         </p>
 
-        {/* Category Tabs */}
+        {/* Category Tabs: PHOTO vs OTHERS */}
         <div className="flex bg-pink-50 p-1 rounded-xl mb-4 border border-pink-100 gap-1">
           <button
             type="button"
@@ -96,43 +94,28 @@ export const PositionSwapModal: React.FC<PositionSwapModalProps> = ({
               setPhoto1Id('');
               setPhoto2Id('');
             }}
-            className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition cursor-pointer ${
+            className={`flex-1 py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
               selectedCategory === 'PHOTO'
                 ? 'bg-white text-pink-600 shadow-sm'
                 : 'text-gray-500 hover:text-pink-600'
             }`}
           >
-            📸 Grid ({photos.filter((p) => p.mediaType === 'PHOTO' || !p.mediaType).length})
+            📸 Grid Photos ({photos.filter((p) => p.mediaType === 'PHOTO' || !p.mediaType).length})
           </button>
           <button
             type="button"
             onClick={() => {
-              setSelectedCategory('BIG_PHOTO');
+              setSelectedCategory('OTHERS');
               setPhoto1Id('');
               setPhoto2Id('');
             }}
-            className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition cursor-pointer ${
-              selectedCategory === 'BIG_PHOTO'
+            className={`flex-1 py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
+              selectedCategory === 'OTHERS'
                 ? 'bg-white text-pink-600 shadow-sm'
                 : 'text-gray-500 hover:text-pink-600'
             }`}
           >
-            🖼️ Big ({photos.filter((p) => p.mediaType === 'BIG_PHOTO').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedCategory('ALL' as any);
-              setPhoto1Id('');
-              setPhoto2Id('');
-            }}
-            className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition cursor-pointer ${
-              selectedCategory === ('ALL' as any)
-                ? 'bg-white text-pink-600 shadow-sm'
-                : 'text-gray-500 hover:text-pink-600'
-            }`}
-          >
-            🌐 All / Other
+            🎬 Others ({photos.filter((p) => p.mediaType && p.mediaType !== 'PHOTO').length})
           </button>
         </div>
 
