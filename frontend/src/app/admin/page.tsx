@@ -1870,9 +1870,9 @@ function AdminDashboardContent() {
 
                       <motion.div
                       key={item.id}
-                      layout={activeDragId ? false : "position"}
+                      layout="position"
                       transition={{
-                        layout: { duration: 0.25, ease: [0.4, 0, 0.2, 1] },
+                        layout: { type: "spring", stiffness: 350, damping: 28 },
                       }}
                       data-photo-id={item.id}
                       draggable={!tapReorderMode}
