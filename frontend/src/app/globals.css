@@ -622,6 +622,24 @@ footer {
     animation: pinkSpin 0.75s linear infinite;
 }
 
+@keyframes pinkSpin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 /* --- GUEST ANTI-SAVE IMAGE PROTECTION --- */
 img, video {
     -webkit-touch-callout: none !important;

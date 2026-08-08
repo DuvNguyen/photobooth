@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth, useTranslation } from '../../context/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -102,6 +102,13 @@ function AdminDashboardContent() {
   // Drag and Drop Swap state
   const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
   const [dragOverPhotoId, setDragOverPhotoId] = useState<string | null>(null);
+  const [activeDragId, setActiveDragId] = useState<string | null>(null); // Lifted card ID
+  const [touchPos, setTouchPos] = useState<{ x: number; y: number } | null>(null); // Floating card position
+  const touchTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const autoScrollFrameRef = useRef<number | null>(null);
+  const autoScrollSpeedRef = useRef<number>(0);
+  const mainContentRef = useRef<HTMLElement | null>(null);
 
   // Manual Dropdown Swap state (in Reorder mode)
   const [swapId1, setSwapId1] = useState('');
@@ -227,19 +234,91 @@ function AdminDashboardContent() {
     }
   };
 
+  // Auto-scroll loop when dragging near top/bottom screen edges
+  const stopAutoScroll = () => {
+    if (autoScrollFrameRef.current !== null) {
+      cancelAnimationFrame(autoScrollFrameRef.current);
+      autoScrollFrameRef.current = null;
+    }
+    autoScrollSpeedRef.current = 0;
+  };
+
+  const startAutoScrollIfNeeded = (clientY: number) => {
+    const mainEl = mainContentRef.current;
+    let topBoundary = 110;
+    let bottomBoundary = window.innerHeight - 110;
+
+    if (mainEl) {
+      const rect = mainEl.getBoundingClientRect();
+      topBoundary = rect.top + 100;
+      bottomBoundary = rect.bottom - 100;
+    }
+
+    const maxSpeed = 20;
+
+    let speed = 0;
+    if (clientY < topBoundary) {
+      // Near top edge -> scroll up
+      const intensity = Math.min(1, (topBoundary - clientY) / 100);
+      speed = -Math.ceil(intensity * maxSpeed);
+    } else if (clientY > bottomBoundary) {
+      // Near bottom edge -> scroll down
+      const intensity = Math.min(1, (clientY - bottomBoundary) / 100);
+      speed = Math.ceil(intensity * maxSpeed);
+    }
+
+    autoScrollSpeedRef.current = speed;
+
+    if (speed !== 0 && autoScrollFrameRef.current === null) {
+      const scrollLoop = () => {
+        if (autoScrollSpeedRef.current !== 0) {
+          if (mainContentRef.current) {
+            mainContentRef.current.scrollTop += autoScrollSpeedRef.current;
+          }
+          window.scrollBy(0, autoScrollSpeedRef.current);
+          autoScrollFrameRef.current = requestAnimationFrame(scrollLoop);
+        } else {
+          stopAutoScroll();
+        }
+      };
+      autoScrollFrameRef.current = requestAnimationFrame(scrollLoop);
+    } else if (speed === 0) {
+      stopAutoScroll();
+    }
+  };
+
   // Drag and Drop Staging Swap
   const handleDragStart = (e: React.DragEvent, id: string) => {
     setDraggedPhotoId(id);
+    setActiveDragId(id);
     e.dataTransfer.setData('text/plain', id);
   };
 
   const handleDragOver = (e: React.DragEvent, id: string) => {
     e.preventDefault();
-    setDragOverPhotoId(id);
+    const sourceItem = photos.find((p) => p.id === draggedPhotoId);
+    const targetItem = photos.find((p) => p.id === id);
+
+    if (id !== draggedPhotoId && sourceItem && targetItem && sourceItem.mediaType === targetItem.mediaType) {
+      setDragOverPhotoId(id);
+    } else {
+      setDragOverPhotoId(null);
+    }
+    startAutoScrollIfNeeded(e.clientY);
   };
 
   const executeSwap = (sourceId: string, targetId: string) => {
     if (!sourceId || !targetId || sourceId === targetId) return;
+
+    const sourceItem = photos.find((p) => p.id === sourceId);
+    const targetItem = photos.find((p) => p.id === targetId);
+
+    if (!sourceItem || !targetItem) return;
+
+    if (sourceItem.mediaType !== targetItem.mediaType) {
+      showToast(`⚠️ Cannot swap: Must be the same type (${sourceItem.mediaType})`);
+      return;
+    }
 
     setPhotos((prev) => {
       const idx1 = prev.findIndex((p) => p.id === sourceId);
@@ -258,37 +337,87 @@ function AdminDashboardContent() {
 
   const handleDrop = (e: React.DragEvent, targetId: string) => {
     e.preventDefault();
+    stopAutoScroll();
     const sourceId = draggedPhotoId || e.dataTransfer.getData('text/plain');
     setDraggedPhotoId(null);
+    setActiveDragId(null);
     setDragOverPhotoId(null);
+    setTouchPos(null);
     executeSwap(sourceId, targetId);
   };
 
-  // Touch Event Handlers for Mobile & Tablet Drag & Drop
-  const handleTouchStart = (id: string) => {
-    setDraggedPhotoId(id);
+  // Touch Event Handlers for Mobile Press-and-Hold Drag & Drop
+  const handleTouchStart = (e: React.TouchEvent, id: string) => {
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    const touch = e.touches[0];
+    touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
+
+    // Wait 250ms press-and-hold before activating drag mode
+    touchTimerRef.current = setTimeout(() => {
+      setDraggedPhotoId(id);
+      setActiveDragId(id);
+      setTouchPos({ x: touch.clientX, y: touch.clientY });
+      if (navigator.vibrate) {
+        navigator.vibrate(40);
+      }
+    }, 250);
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (!draggedPhotoId) return;
-    if (e.cancelable) e.preventDefault();
     const touch = e.touches[0];
+
+    // If drag mode hasn't been activated yet, check if user scrolled
+    if (!activeDragId) {
+      if (touchStartPosRef.current) {
+        const dx = Math.abs(touch.clientX - touchStartPosRef.current.x);
+        const dy = Math.abs(touch.clientY - touchStartPosRef.current.y);
+        // If moved more than 8px before timer fires, cancel long press (let page scroll naturally)
+        if (dx > 8 || dy > 8) {
+          if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+        }
+      }
+      return;
+    }
+
+    // Drag mode active -> prevent page scroll, update floating position, start auto-scroll & detect target
+    if (e.cancelable) e.preventDefault();
+    setTouchPos({ x: touch.clientX, y: touch.clientY });
+    startAutoScrollIfNeeded(touch.clientY);
+
     const element = document.elementFromPoint(touch.clientX, touch.clientY);
     const cardEl = element?.closest('[data-photo-id]') as HTMLElement;
     if (cardEl) {
       const targetId = cardEl.getAttribute('data-photo-id');
-      if (targetId && targetId !== draggedPhotoId) {
+      const sourceItem = photos.find((p) => p.id === draggedPhotoId);
+      const targetItem = photos.find((p) => p.id === targetId);
+
+      if (
+        targetId &&
+        targetId !== draggedPhotoId &&
+        sourceItem &&
+        targetItem &&
+        sourceItem.mediaType === targetItem.mediaType
+      ) {
         setDragOverPhotoId(targetId);
+      } else {
+        setDragOverPhotoId(null);
       }
+    } else {
+      setDragOverPhotoId(null);
     }
   };
 
   const handleTouchEnd = () => {
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    stopAutoScroll();
     if (draggedPhotoId && dragOverPhotoId) {
       executeSwap(draggedPhotoId, dragOverPhotoId);
     }
     setDraggedPhotoId(null);
+    setActiveDragId(null);
     setDragOverPhotoId(null);
+    setTouchPos(null);
+    touchStartPosRef.current = null;
   };
 
   // Manual Dropdown Swap Handler (Staging)
@@ -778,7 +907,7 @@ function AdminDashboardContent() {
         )}
 
         {/* RIGHT WORKSPACE DISPLAY AREA */}
-        <main className="flex-1 p-6 overflow-y-auto max-h-[calc(100vh-3rem)]">
+        <main ref={mainContentRef} className="flex-1 p-6 overflow-y-auto max-h-[calc(100vh-3rem)]">
           {/* TAB 1: MEDIA LIBRARY */}
           {activeTab === 'photos' && (
             <div className="space-y-4">
@@ -1422,42 +1551,109 @@ function AdminDashboardContent() {
 
               {/* Interactive Visual Reorder Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                {photos.map((item, idx) => (
-                  <motion.div
-                    key={item.id}
-                    layout="position"
-                    transition={{
-                      layout: { duration: 0.45, ease: [0.4, 0, 0.2, 1] },
-                    }}
-                    data-photo-id={item.id}
-                    draggable
-                    onDragStart={(e: any) => handleDragStart(e, item.id)}
-                    onDragOver={(e: any) => handleDragOver(e, item.id)}
-                    onDrop={(e: any) => handleDrop(e, item.id)}
-                    onTouchStart={() => handleTouchStart(item.id)}
-                    onTouchMove={handleTouchMove}
-                    onTouchEnd={handleTouchEnd}
-                    className={`relative bg-white border-2 rounded-lg p-2 space-y-1 shadow-sm select-none touch-none cursor-grab active:cursor-grabbing hover:border-[#2271b1] ${
-                      dragOverPhotoId === item.id ? 'border-pink-500 bg-pink-50 scale-95' : 'border-gray-200'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-[11px] font-mono font-bold text-gray-600">
-                      <span className="bg-[#2271b1] text-white px-2 py-0.5 rounded-full text-[10px]">
-                        #{item.position || idx + 1}
-                      </span>
-                      <span>⋮⋮ Drag</span>
-                    </div>
+                {photos.map((item, idx) => {
+                  const isBeingDragged = activeDragId === item.id;
+                  const isHoverTarget = dragOverPhotoId === item.id;
 
-                    <div className="w-full h-28 bg-black rounded overflow-hidden flex items-center justify-center pointer-events-none">
-                      <img src={item.url} alt="" className="w-full h-full object-cover pointer-events-none" />
-                    </div>
+                  return (
+                    <motion.div
+                      key={item.id}
+                      layout="position"
+                      animate={{
+                        scale: isHoverTarget ? 0.95 : 1,
+                      }}
+                      transition={{
+                        layout: { duration: 0.35, ease: [0.4, 0, 0.2, 1] },
+                        scale: { duration: 0.2 },
+                      }}
+                      data-photo-id={item.id}
+                      draggable
+                      onDragStart={(e: any) => handleDragStart(e, item.id)}
+                      onDragOver={(e: any) => handleDragOver(e, item.id)}
+                      onDrop={(e: any) => handleDrop(e, item.id)}
+                      onTouchStart={(e: any) => handleTouchStart(e, item.id)}
+                      onTouchMove={handleTouchMove}
+                      onTouchEnd={handleTouchEnd}
+                      onTouchCancel={handleTouchEnd}
+                      className={`relative bg-white border-2 rounded-lg p-2 space-y-1 shadow-sm select-none cursor-grab active:cursor-grabbing hover:border-[#2271b1] transition-colors ${
+                        isBeingDragged
+                          ? 'border-dashed border-pink-400 bg-pink-50/40 opacity-40 shadow-inner'
+                          : isHoverTarget
+                          ? 'border-emerald-500 bg-emerald-50 scale-95 ring-2 ring-emerald-300'
+                          : 'border-gray-200'
+                      }`}
+                      style={{
+                        touchAction: activeDragId ? 'none' : 'pan-y',
+                      }}
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-mono font-bold text-gray-600">
+                        <span className="bg-[#2271b1] text-white px-2 py-0.5 rounded-full text-[10px]">
+                          #{item.position || idx + 1}
+                        </span>
+                        <span className={isBeingDragged ? 'text-pink-500 italic' : ''}>
+                          {isBeingDragged ? 'Empty Slot' : '⋮⋮ Press & Drag'}
+                        </span>
+                      </div>
 
-                    <div className="text-[11px] font-medium text-gray-800 truncate pointer-events-none" title={item.title || item.url}>
-                      {item.title || item.url.split('/').pop()}
-                    </div>
-                  </motion.div>
-                ))}
+                      <div className="relative w-full h-28 bg-black/5 rounded border border-gray-100 overflow-hidden flex items-center justify-center pointer-events-none">
+                        <img
+                          src={item.url}
+                          alt=""
+                          className={`w-full h-full object-cover pointer-events-none transition-opacity ${
+                            isBeingDragged ? 'opacity-30 blur-[1px]' : 'opacity-100'
+                          }`}
+                        />
+                        {/* Media Type Badge Tag */}
+                        <div className="absolute bottom-1 right-1 bg-black/70 backdrop-blur-xs text-white text-[9px] font-semibold px-1.5 py-0.5 rounded-md shadow-xs flex items-center gap-1 border border-white/20">
+                          <span>
+                            {item.mediaType === 'PHOTO' && '📷'}
+                            {item.mediaType === 'BIG_PHOTO' && '🌟'}
+                            {item.mediaType === 'LANDSCAPE' && '🏞️'}
+                            {item.mediaType === 'VIDEO' && '🎬'}
+                          </span>
+                          <span>{item.mediaType.replace('_', ' ')}</span>
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] font-medium text-gray-800 truncate pointer-events-none" title={item.title || item.url}>
+                        {item.title || item.url.split('/').pop()}
+                      </div>
+                    </motion.div>
+                  );
+                })}
               </div>
+
+              {/* Floating Dragged Image Portal under Finger (Mobile Touch) */}
+              {activeDragId && touchPos && (() => {
+                const draggedItem = photos.find((p) => p.id === activeDragId);
+                if (!draggedItem) return null;
+
+                return (
+                  <div
+                    className="fixed pointer-events-none z-[99999] transition-transform duration-75 ease-out"
+                    style={{
+                      left: `${touchPos.x}px`,
+                      top: `${touchPos.y}px`,
+                      transform: 'translate(-50%, -50%) scale(0.85) rotate(-3deg)',
+                    }}
+                  >
+                    <div className="bg-white p-2 rounded-xl border-2 border-pink-500 shadow-2xl ring-4 ring-pink-300/80 w-36 space-y-1">
+                      <div className="flex items-center justify-between text-[10px] font-mono font-bold text-pink-600">
+                        <span className="bg-pink-500 text-white px-1.5 py-0.2 rounded-full">
+                          #{draggedItem.position}
+                        </span>
+                        <span>✨ Dragging</span>
+                      </div>
+                      <div className="relative w-full h-24 bg-black rounded overflow-hidden">
+                        <img src={draggedItem.url} alt="" className="w-full h-full object-cover" />
+                        <div className="absolute bottom-1 right-1 bg-pink-900/80 text-white text-[8px] font-bold px-1 py-0.2 rounded shadow">
+                          {draggedItem.mediaType}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 

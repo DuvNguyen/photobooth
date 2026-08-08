@@ -75,9 +75,14 @@ function ImageWithSpinner({
   loading?: 'lazy' | 'eager';
 }) {
   const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
-    setLoaded(false);
+    if (imgRef.current?.complete && imgRef.current?.naturalWidth !== 0) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
   }, [src]);
 
   return (
@@ -89,12 +94,14 @@ function ImageWithSpinner({
       )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
+        ref={imgRef}
         src={src}
         alt={alt}
         className={`${className || ''} transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'} select-none pointer-events-auto`}
         style={{ ...style, WebkitTouchCallout: 'none', userSelect: 'none' }}
         onClick={onClick}
         onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
         onContextMenu={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
         loading={loading}
