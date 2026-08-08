@@ -651,3 +651,17 @@ img, video {
     -webkit-user-drag: none !important;
     user-drag: none !important;
 }
+
+/* Drag-over Target Highlight Styles (Zero React Re-render High-Performance Direct DOM Manipulation) */
+.is-drag-over-target {
+    border-color: #10b981 !important;
+    background-color: #ecfdf5 !important;
+    transform: scale(0.95) !important;
+    box-shadow: 0 0 0 3px #6ee7b7 !important;
+}
+
+.is-invalid-drag-target {
+    border-color: #f43f5e !important;
+    background-color: #fff1f2 !important;
+    box-shadow: 0 0 0 3px #fda4af !important;
+}

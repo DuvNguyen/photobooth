@@ -102,13 +102,44 @@ function AdminDashboardContent() {
   // Drag and Drop Swap state
   const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
   const [dragOverPhotoId, setDragOverPhotoId] = useState<string | null>(null);
+  const [invalidDragOverId, setInvalidDragOverId] = useState<string | null>(null); // Invalid target feedback (different mediaType)
   const [activeDragId, setActiveDragId] = useState<string | null>(null); // Lifted card ID
+  const [pressingCardId, setPressingCardId] = useState<string | null>(null); // Pre-activation visual cue during hold
+  const [tapReorderMode, setTapReorderMode] = useState<boolean>(false); // Accessible Tap-to-Swap Mode toggle
+  const [tapSelectedId, setTapSelectedId] = useState<string | null>(null); // Selected photo in Tap Mode
   const [touchPos, setTouchPos] = useState<{ x: number; y: number } | null>(null); // Floating card position
   const touchTimerRef = useRef<NodeJS.Timeout | null>(null);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const autoScrollFrameRef = useRef<number | null>(null);
   const autoScrollSpeedRef = useRef<number>(0);
   const mainContentRef = useRef<HTMLElement | null>(null);
+
+  // Performance-optimized DOM refs for 60fps touch drag & zero-rerender target highlight
+  const floatingCardRef = useRef<HTMLDivElement | null>(null);
+  const dragFrameRef = useRef<number | null>(null);
+  const touchPosRef = useRef<{ x: number; y: number } | null>(null);
+  const photosRef = useRef<PhotoItem[]>(photos);
+  const draggedPhotoIdRef = useRef<string | null>(null);
+  const dragOverCardElRef = useRef<HTMLElement | null>(null);
+  const dragOverTargetIdRef = useRef<string | null>(null);
+
+  const clearTargetHighlight = () => {
+    if (dragOverCardElRef.current) {
+      dragOverCardElRef.current.classList.remove('is-drag-over-target', 'is-invalid-drag-target');
+      const overlay = dragOverCardElRef.current.querySelector('.invalid-target-overlay');
+      if (overlay) overlay.classList.add('hidden');
+      dragOverCardElRef.current = null;
+    }
+    dragOverTargetIdRef.current = null;
+  };
+
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+
+  useEffect(() => {
+    draggedPhotoIdRef.current = draggedPhotoId;
+  }, [draggedPhotoId]);
 
   // Manual Dropdown Swap state (in Reorder mode)
   const [swapId1, setSwapId1] = useState('');
@@ -118,6 +149,19 @@ function AdminDashboardContent() {
   // Unsaved Reorder Draft state
   const [hasUnsavedReorder, setHasUnsavedReorder] = useState(false);
   const [savingPositions, setSavingPositions] = useState(false);
+
+  // Warn before unload if unsaved reorder changes exist (Part C7)
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedReorder) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedReorder]);
+
 
   // Upload Modal State
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -234,7 +278,7 @@ function AdminDashboardContent() {
     }
   };
 
-  // Auto-scroll loop when dragging near top/bottom screen edges
+  // Auto-scroll loop when dragging near top/bottom screen edges with quadratic curve (Part C4)
   const stopAutoScroll = () => {
     if (autoScrollFrameRef.current !== null) {
       cancelAnimationFrame(autoScrollFrameRef.current);
@@ -258,13 +302,15 @@ function AdminDashboardContent() {
 
     let speed = 0;
     if (clientY < topBoundary) {
-      // Near top edge -> scroll up
-      const intensity = Math.min(1, (topBoundary - clientY) / 100);
-      speed = -Math.ceil(intensity * maxSpeed);
+      // Near top edge -> scroll up with quadratic easing curve
+      const intensity = Math.min(1, Math.max(0, (topBoundary - clientY) / 100));
+      const eased = Math.pow(intensity, 2);
+      speed = -Math.ceil(eased * maxSpeed);
     } else if (clientY > bottomBoundary) {
-      // Near bottom edge -> scroll down
-      const intensity = Math.min(1, (clientY - bottomBoundary) / 100);
-      speed = Math.ceil(intensity * maxSpeed);
+      // Near bottom edge -> scroll down with quadratic easing curve
+      const intensity = Math.min(1, Math.max(0, (clientY - bottomBoundary) / 100));
+      const eased = Math.pow(intensity, 2);
+      speed = Math.ceil(eased * maxSpeed);
     }
 
     autoScrollSpeedRef.current = speed;
@@ -287,6 +333,74 @@ function AdminDashboardContent() {
     }
   };
 
+  // Window non-passive touchmove event listener during active drag mode (Part A1 & B1/B2/B4)
+  useEffect(() => {
+    if (!activeDragId) return;
+
+    const handleWindowTouchMove = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      const touch = e.touches[0];
+      if (!touch) return;
+
+      touchPosRef.current = { x: touch.clientX, y: touch.clientY };
+
+      if (dragFrameRef.current === null) {
+        dragFrameRef.current = requestAnimationFrame(() => {
+          dragFrameRef.current = null;
+          const pos = touchPosRef.current;
+          if (!pos) return;
+
+          // Direct DOM transform update on floating card (GPU accelerated & zero React re-renders)
+          if (floatingCardRef.current) {
+            floatingCardRef.current.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0) scale(0.85) rotate(-3deg)`;
+          }
+
+          // Eased auto scroll
+          startAutoScrollIfNeeded(pos.y);
+
+          // Target detection via elementFromPoint with direct DOM class highlight (zero React re-renders)
+          const element = document.elementFromPoint(pos.x, pos.y);
+          const cardEl = element?.closest('[data-photo-id]') as HTMLElement;
+          if (cardEl) {
+            const targetId = cardEl.getAttribute('data-photo-id');
+            const sourceItem = photosRef.current.find((p) => p.id === draggedPhotoIdRef.current);
+            const targetItem = photosRef.current.find((p) => p.id === targetId);
+
+            if (targetId && targetId !== draggedPhotoIdRef.current && sourceItem && targetItem) {
+              if (targetId !== dragOverTargetIdRef.current) {
+                clearTargetHighlight();
+                dragOverCardElRef.current = cardEl;
+                dragOverTargetIdRef.current = targetId;
+
+                if (sourceItem.mediaType === targetItem.mediaType) {
+                  cardEl.classList.add('is-drag-over-target');
+                } else {
+                  cardEl.classList.add('is-invalid-drag-target');
+                  const overlay = cardEl.querySelector('.invalid-target-overlay');
+                  if (overlay) overlay.classList.remove('hidden');
+                }
+              }
+            } else {
+              clearTargetHighlight();
+            }
+          } else {
+            clearTargetHighlight();
+          }
+        });
+      }
+    };
+
+    window.addEventListener('touchmove', handleWindowTouchMove, { passive: false });
+    return () => {
+      window.removeEventListener('touchmove', handleWindowTouchMove);
+      clearTargetHighlight();
+      if (dragFrameRef.current !== null) {
+        cancelAnimationFrame(dragFrameRef.current);
+        dragFrameRef.current = null;
+      }
+    };
+  }, [activeDragId]);
+
   // Drag and Drop Staging Swap
   const handleDragStart = (e: React.DragEvent, id: string) => {
     setDraggedPhotoId(id);
@@ -299,10 +413,17 @@ function AdminDashboardContent() {
     const sourceItem = photos.find((p) => p.id === draggedPhotoId);
     const targetItem = photos.find((p) => p.id === id);
 
-    if (id !== draggedPhotoId && sourceItem && targetItem && sourceItem.mediaType === targetItem.mediaType) {
-      setDragOverPhotoId(id);
+    if (id !== draggedPhotoId && sourceItem && targetItem) {
+      if (sourceItem.mediaType === targetItem.mediaType) {
+        setDragOverPhotoId(id);
+        setInvalidDragOverId(null);
+      } else {
+        setDragOverPhotoId(null);
+        setInvalidDragOverId(id);
+      }
     } else {
       setDragOverPhotoId(null);
+      setInvalidDragOverId(null);
     }
     startAutoScrollIfNeeded(e.clientY);
   };
@@ -331,8 +452,13 @@ function AdminDashboardContent() {
       return updated.sort((a, b) => a.position - b.position);
     });
 
-    setHasUnsavedReorder(true);
-    showToast('Positions changed locally. Click "Save Positions" to apply!');
+    // Debounce unsaved-changes toast (Part C6)
+    if (!hasUnsavedReorder) {
+      setHasUnsavedReorder(true);
+      showToast('Positions changed locally. Click "Save Positions" to apply!');
+    } else {
+      setHasUnsavedReorder(true);
+    }
   };
 
   const handleDrop = (e: React.DragEvent, targetId: string) => {
@@ -342,25 +468,39 @@ function AdminDashboardContent() {
     setDraggedPhotoId(null);
     setActiveDragId(null);
     setDragOverPhotoId(null);
+    setInvalidDragOverId(null);
     setTouchPos(null);
     executeSwap(sourceId, targetId);
+
+    if (navigator.vibrate) {
+      navigator.vibrate(20); // 20ms haptic feedback on successful drop (Part C8)
+    }
   };
 
   // Touch Event Handlers for Mobile Press-and-Hold Drag & Drop
   const handleTouchStart = (e: React.TouchEvent, id: string) => {
+    if (tapReorderMode) return; // Handled via card click in Tap Mode
+
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
     const touch = e.touches[0];
     touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
+    setPressingCardId(id); // Pre-activation visual cue (Part C2)
 
-    // Wait 250ms press-and-hold before activating drag mode
+    // Wait 180ms press-and-hold before activating drag mode (Part C1)
     touchTimerRef.current = setTimeout(() => {
+      setPressingCardId(null);
       setDraggedPhotoId(id);
       setActiveDragId(id);
-      setTouchPos({ x: touch.clientX, y: touch.clientY });
+      touchPosRef.current = { x: touch.clientX, y: touch.clientY };
+
+      if (floatingCardRef.current) {
+        floatingCardRef.current.style.transform = `translate3d(${touch.clientX}px, ${touch.clientY}px, 0) scale(0.85) rotate(-3deg)`;
+      }
+
       if (navigator.vibrate) {
         navigator.vibrate(40);
       }
-    }, 250);
+    }, 180);
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
@@ -371,53 +511,56 @@ function AdminDashboardContent() {
       if (touchStartPosRef.current) {
         const dx = Math.abs(touch.clientX - touchStartPosRef.current.x);
         const dy = Math.abs(touch.clientY - touchStartPosRef.current.y);
-        // If moved more than 8px before timer fires, cancel long press (let page scroll naturally)
+        // If moved more than 8px before timer fires, cancel long press (let page scroll naturally) (Part A5)
         if (dx > 8 || dy > 8) {
           if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+          setPressingCardId(null);
         }
       }
       return;
     }
 
-    // Drag mode active -> prevent page scroll, update floating position, start auto-scroll & detect target
     if (e.cancelable) e.preventDefault();
-    setTouchPos({ x: touch.clientX, y: touch.clientY });
-    startAutoScrollIfNeeded(touch.clientY);
-
-    const element = document.elementFromPoint(touch.clientX, touch.clientY);
-    const cardEl = element?.closest('[data-photo-id]') as HTMLElement;
-    if (cardEl) {
-      const targetId = cardEl.getAttribute('data-photo-id');
-      const sourceItem = photos.find((p) => p.id === draggedPhotoId);
-      const targetItem = photos.find((p) => p.id === targetId);
-
-      if (
-        targetId &&
-        targetId !== draggedPhotoId &&
-        sourceItem &&
-        targetItem &&
-        sourceItem.mediaType === targetItem.mediaType
-      ) {
-        setDragOverPhotoId(targetId);
-      } else {
-        setDragOverPhotoId(null);
-      }
-    } else {
-      setDragOverPhotoId(null);
-    }
   };
 
   const handleTouchEnd = () => {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    setPressingCardId(null);
     stopAutoScroll();
-    if (draggedPhotoId && dragOverPhotoId) {
-      executeSwap(draggedPhotoId, dragOverPhotoId);
+
+    const targetId = dragOverTargetIdRef.current;
+    clearTargetHighlight();
+
+    if (draggedPhotoId && targetId) {
+      executeSwap(draggedPhotoId, targetId);
+      if (navigator.vibrate) {
+        navigator.vibrate(20); // Part C8 drop vibration
+      }
     }
+
     setDraggedPhotoId(null);
     setActiveDragId(null);
     setDragOverPhotoId(null);
-    setTouchPos(null);
+    setInvalidDragOverId(null);
+    touchPosRef.current = null;
     touchStartPosRef.current = null;
+  };
+
+  // Card click handler for Accessible Tap-to-Swap Mode (Part C5)
+  const handleCardClickInTapMode = (id: string) => {
+    if (!tapReorderMode) return;
+
+    if (!tapSelectedId) {
+      setTapSelectedId(id);
+    } else if (tapSelectedId === id) {
+      setTapSelectedId(null); // Deselect on second tap of same photo
+    } else {
+      executeSwap(tapSelectedId, id);
+      if (navigator.vibrate) {
+        navigator.vibrate(20);
+      }
+      setTapSelectedId(null);
+    }
   };
 
   // Manual Dropdown Swap Handler (Staging)
@@ -1460,7 +1603,7 @@ function AdminDashboardContent() {
                 </div>
               )}
 
-              {/* Filter Chips Toolbar for Reorder Mode */}
+              {/* Filter Chips Toolbar for Reorder Mode & Tap Mode Toggle */}
               <div className="bg-white border border-[#c3c4c7] p-3 rounded-lg shadow-sm flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(['ALL', 'PHOTO', 'BIG_PHOTO', 'LANDSCAPE', 'VIDEO'] as const).map((type) => (
@@ -1491,7 +1634,45 @@ function AdminDashboardContent() {
                     </button>
                   ))}
                 </div>
+
+                {/* Accessible Tap-to-Swap Mode Toggle (Part C5) */}
+                <button
+                  onClick={() => {
+                    setTapReorderMode(!tapReorderMode);
+                    setTapSelectedId(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
+                    tapReorderMode
+                      ? 'bg-purple-600 text-white border-purple-700 shadow-md ring-2 ring-purple-300'
+                      : 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100'
+                  }`}
+                >
+                  <span>🎯</span>
+                  <span>{tapReorderMode ? 'Tap-to-Swap Mode ACTIVE' : 'Enable Tap-to-Swap Mode'}</span>
+                </button>
               </div>
+
+              {/* Accessible Tap Mode Instruction Banner */}
+              {tapReorderMode && (
+                <div className="bg-purple-50 border-2 border-purple-300 p-3 rounded-lg text-xs text-purple-900 font-medium flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-base">🎯</span>
+                    <span>
+                      {tapSelectedId
+                        ? 'Step 2: Tap any other photo of the SAME type to swap positions with the selected photo.'
+                        : 'Step 1: Tap any photo below to select it for swapping.'}
+                    </span>
+                  </div>
+                  {tapSelectedId && (
+                    <button
+                      onClick={() => setTapSelectedId(null)}
+                      className="px-2 py-0.5 bg-purple-200 hover:bg-purple-300 text-purple-800 text-[11px] font-bold rounded"
+                    >
+                      Cancel Selection
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Manual Swap Control Box */}
               <div className="bg-white border border-[#c3c4c7] p-4 rounded-lg shadow-sm">
@@ -1554,20 +1735,20 @@ function AdminDashboardContent() {
                 {photos.map((item, idx) => {
                   const isBeingDragged = activeDragId === item.id;
                   const isHoverTarget = dragOverPhotoId === item.id;
+                  const isInvalidTarget = invalidDragOverId === item.id; // Part C3: Invalid swap feedback
+                  const isPressing = pressingCardId === item.id; // Part C2: Pre-activation cue
+                  const isTapSelected = tapSelectedId === item.id; // Part C5: Tap mode selected
 
                   return (
                     <motion.div
                       key={item.id}
-                      layout="position"
-                      animate={{
-                        scale: isHoverTarget ? 0.95 : 1,
-                      }}
+                      layout={activeDragId ? false : "position"}
                       transition={{
-                        layout: { duration: 0.35, ease: [0.4, 0, 0.2, 1] },
-                        scale: { duration: 0.2 },
+                        layout: { duration: 0.25, ease: [0.4, 0, 0.2, 1] },
                       }}
                       data-photo-id={item.id}
-                      draggable
+                      draggable={!tapReorderMode}
+                      onClick={() => handleCardClickInTapMode(item.id)}
                       onDragStart={(e: any) => handleDragStart(e, item.id)}
                       onDragOver={(e: any) => handleDragOver(e, item.id)}
                       onDrop={(e: any) => handleDrop(e, item.id)}
@@ -1575,23 +1756,40 @@ function AdminDashboardContent() {
                       onTouchMove={handleTouchMove}
                       onTouchEnd={handleTouchEnd}
                       onTouchCancel={handleTouchEnd}
-                      className={`relative bg-white border-2 rounded-lg p-2 space-y-1 shadow-sm select-none cursor-grab active:cursor-grabbing hover:border-[#2271b1] transition-colors ${
+                      className={`relative bg-white border-2 rounded-lg p-2 space-y-1 shadow-sm select-none cursor-grab active:cursor-grabbing hover:border-[#2271b1] transition-all duration-150 ${
                         isBeingDragged
-                          ? 'border-dashed border-pink-400 bg-pink-50/40 opacity-40 shadow-inner'
+                          ? 'border-dashed border-pink-400 bg-pink-50/40 opacity-40 shadow-inner scale-100'
                           : isHoverTarget
                           ? 'border-emerald-500 bg-emerald-50 scale-95 ring-2 ring-emerald-300'
-                          : 'border-gray-200'
+                          : isInvalidTarget
+                          ? 'border-rose-500 bg-rose-50/80 ring-2 ring-rose-400 scale-100'
+                          : isPressing
+                          ? 'border-pink-500 bg-pink-50/60 ring-2 ring-pink-400 scale-[1.03] animate-pulse'
+                          : isTapSelected
+                          ? 'border-purple-600 bg-purple-50 ring-4 ring-purple-400/80 scale-[1.03]'
+                          : 'border-gray-200 scale-100'
                       }`}
                       style={{
                         touchAction: activeDragId ? 'none' : 'pan-y',
+                        willChange: activeDragId ? 'auto' : 'transform',
                       }}
                     >
                       <div className="flex items-center justify-between text-[11px] font-mono font-bold text-gray-600">
-                        <span className="bg-[#2271b1] text-white px-2 py-0.5 rounded-full text-[10px]">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] text-white ${
+                            isTapSelected ? 'bg-purple-600' : 'bg-[#2271b1]'
+                          }`}
+                        >
                           #{item.position || idx + 1}
                         </span>
-                        <span className={isBeingDragged ? 'text-pink-500 italic' : ''}>
-                          {isBeingDragged ? 'Empty Slot' : '⋮⋮ Press & Drag'}
+                        <span className={isBeingDragged ? 'text-pink-500 italic' : isTapSelected ? 'text-purple-700 font-bold' : ''}>
+                          {isBeingDragged
+                            ? 'Empty Slot'
+                            : isTapSelected
+                            ? '✓ Selected'
+                            : tapReorderMode
+                            ? '🎯 Tap to Swap'
+                            : '⋮⋮ Press & Drag'}
                         </span>
                       </div>
 
@@ -1603,8 +1801,8 @@ function AdminDashboardContent() {
                             isBeingDragged ? 'opacity-30 blur-[1px]' : 'opacity-100'
                           }`}
                         />
-                        {/* Media Type Badge Tag */}
-                        <div className="absolute bottom-1 right-1 bg-black/70 backdrop-blur-xs text-white text-[9px] font-semibold px-1.5 py-0.5 rounded-md shadow-xs flex items-center gap-1 border border-white/20">
+                        {/* Media Type Badge Tag (Lightweight semi-transparent background without heavy backdrop filter) */}
+                        <div className="absolute bottom-1 right-1 bg-black/80 text-white text-[9px] font-semibold px-1.5 py-0.5 rounded-md shadow-xs flex items-center gap-1 border border-white/20">
                           <span>
                             {item.mediaType === 'PHOTO' && '📷'}
                             {item.mediaType === 'BIG_PHOTO' && '🌟'}
@@ -1612,6 +1810,14 @@ function AdminDashboardContent() {
                             {item.mediaType === 'VIDEO' && '🎬'}
                           </span>
                           <span>{item.mediaType.replace('_', ' ')}</span>
+                        </div>
+
+                        {/* Part C3: Invalid Swap Target Overlay (Direct DOM Toggled) */}
+                        <div className={`invalid-target-overlay absolute inset-0 bg-rose-950/85 flex flex-col items-center justify-center p-1 text-center text-white z-10 ${isInvalidTarget ? '' : 'hidden'}`}>
+                          <span className="text-xl leading-none">✕</span>
+                          <span className="text-[9px] font-bold text-rose-200 mt-1">
+                            Cannot swap different media types
+                          </span>
                         </div>
                       </div>
 
@@ -1623,21 +1829,25 @@ function AdminDashboardContent() {
                 })}
               </div>
 
-              {/* Floating Dragged Image Portal under Finger (Mobile Touch) */}
-              {activeDragId && touchPos && (() => {
+              {/* Floating Dragged Image Portal under Finger (Mobile Touch - GPU Accelerated Direct DOM Ref Part B1/B3) */}
+              {activeDragId && (() => {
                 const draggedItem = photos.find((p) => p.id === activeDragId);
                 if (!draggedItem) return null;
 
                 return (
                   <div
-                    className="fixed pointer-events-none z-[99999] transition-transform duration-75 ease-out"
+                    ref={floatingCardRef}
+                    className="fixed pointer-events-none z-[99999] top-0 left-0"
                     style={{
-                      left: `${touchPos.x}px`,
-                      top: `${touchPos.y}px`,
-                      transform: 'translate(-50%, -50%) scale(0.85) rotate(-3deg)',
+                      willChange: 'transform',
+                      transform: touchPosRef.current
+                        ? `translate3d(${touchPosRef.current.x}px, ${touchPosRef.current.y}px, 0) scale(0.85) rotate(-3deg)`
+                        : 'translate3d(-9999px, -9999px, 0)',
+                      margin: 0,
+                      padding: 0,
                     }}
                   >
-                    <div className="bg-white p-2 rounded-xl border-2 border-pink-500 shadow-2xl ring-4 ring-pink-300/80 w-36 space-y-1">
+                    <div className="-translate-x-1/2 -translate-y-1/2 bg-white p-2 rounded-xl border-2 border-pink-500 shadow-2xl ring-4 ring-pink-300/80 w-36 space-y-1">
                       <div className="flex items-center justify-between text-[10px] font-mono font-bold text-pink-600">
                         <span className="bg-pink-500 text-white px-1.5 py-0.2 rounded-full">
                           #{draggedItem.position}
