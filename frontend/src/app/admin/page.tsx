@@ -105,8 +105,7 @@ function AdminDashboardContent() {
   const [invalidDragOverId, setInvalidDragOverId] = useState<string | null>(null); // Invalid target feedback (different mediaType)
   const [activeDragId, setActiveDragId] = useState<string | null>(null); // Lifted card ID
   const [insertionGapIndex, setInsertionGapIndex] = useState<number | null>(null); // 800ms hold motion gap index
-  const [isOverCancelZone, setIsOverCancelZone] = useState<boolean>(false); // Top Cancel Zone hover state
-  const isOverCancelZoneRef = useRef<boolean>(false);
+  const cancelZoneRef = useRef<HTMLDivElement | null>(null);
   const insertionGapIndexRef = useRef<number | null>(null);
   const gapTimerRef = useRef<NodeJS.Timeout | null>(null);
   const hoverGapIdxRef = useRef<number | null>(null);
@@ -197,6 +196,9 @@ function AdminDashboardContent() {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
+const PHOTO_CACHE_KEY = 'photobooth_photos_cache';
+const BG_CACHE_KEY = 'photobooth_backgrounds_cache';
+
   // Fetch photos with PHOTO category grouping
   const fetchPhotos = useCallback(async () => {
     try {
@@ -204,7 +206,11 @@ function AdminDashboardContent() {
       if (Array.isArray(data)) {
         const photoGroup = data.filter((p: any) => !p.mediaType || p.mediaType === 'PHOTO').sort((a: any, b: any) => a.position - b.position);
         const otherGroup = data.filter((p: any) => p.mediaType && p.mediaType !== 'PHOTO').sort((a: any, b: any) => a.position - b.position);
-        setPhotos([...photoGroup, ...otherGroup]);
+        const fullList = [...photoGroup, ...otherGroup];
+        setPhotos(fullList);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(PHOTO_CACHE_KEY, JSON.stringify(data));
+        }
       }
     } catch (err) {
       console.error('Fetch photos failed', err);
@@ -217,7 +223,12 @@ function AdminDashboardContent() {
   const fetchBackgrounds = useCallback(async () => {
     try {
       const { data } = await api.get('/backgrounds');
-      if (Array.isArray(data)) setBackgrounds(data);
+      if (Array.isArray(data)) {
+        setBackgrounds(data);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(BG_CACHE_KEY, JSON.stringify(data));
+        }
+      }
     } catch (err) {
       console.error('Fetch backgrounds failed', err);
     }
@@ -350,7 +361,7 @@ function AdminDashboardContent() {
     gapTimerRef.current = null;
     hoverGapIdxRef.current = null;
     insertionGapIndexRef.current = null;
-    isOverCancelZoneRef.current = false;
+    if (cancelZoneRef.current) cancelZoneRef.current.classList.remove('is-cancel-hover');
 
     setDraggedPhotoId(null);
     setActiveDragId(null);
@@ -358,7 +369,6 @@ function AdminDashboardContent() {
     setInvalidDragOverId(null);
     setInsertionGapIndex(null);
     setPressingCardId(null);
-    setIsOverCancelZone(false);
     setTouchPos(null);
     touchPosRef.current = null;
     touchStartPosRef.current = null;
@@ -395,12 +405,8 @@ function AdminDashboardContent() {
           const element = document.elementFromPoint(pos.x, pos.y);
           const isCancel = Boolean(element?.closest('[data-cancel-zone="true"]') || pos.y < 80);
 
-          if (isOverCancelZoneRef.current !== isCancel) {
-            isOverCancelZoneRef.current = isCancel;
-            setIsOverCancelZone(isCancel);
-          }
-
           if (isCancel) {
+            if (cancelZoneRef.current) cancelZoneRef.current.classList.add('is-cancel-hover');
             clearTargetHighlight();
             if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
             if (insertionGapIndexRef.current !== null) {
@@ -408,6 +414,8 @@ function AdminDashboardContent() {
               setInsertionGapIndex(null);
             }
             return;
+          } else {
+            if (cancelZoneRef.current) cancelZoneRef.current.classList.remove('is-cancel-hover');
           }
 
           const cardEl = element?.closest('[data-photo-id]') as HTMLElement;
@@ -568,7 +576,8 @@ function AdminDashboardContent() {
   const handleDrop = (e: React.DragEvent, targetId: string) => {
     e.preventDefault();
 
-    if (isOverCancelZone) {
+    const isCancel = Boolean(cancelZoneRef.current?.classList.contains('is-cancel-hover'));
+    if (isCancel) {
       resetDragState();
       showToast('❌ Cancelled drag operation');
       return;
@@ -636,7 +645,8 @@ function AdminDashboardContent() {
   };
 
   const handleTouchEnd = () => {
-    if (isOverCancelZone) {
+    const isCancel = Boolean(cancelZoneRef.current?.classList.contains('is-cancel-hover'));
+    if (isCancel) {
       resetDragState();
       showToast('❌ Cancelled drag operation');
       return;
@@ -1842,38 +1852,40 @@ function AdminDashboardContent() {
 
               {/* Interactive Visual Reorder Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                {photos.map((item, idx) => {
-                  const isBeingDragged = activeDragId === item.id;
-                  const isHoverTarget = dragOverPhotoId === item.id;
-                  const isInvalidTarget = invalidDragOverId === item.id; // Part C3: Invalid swap feedback
-                  const isPressing = pressingCardId === item.id; // Part C2: Pre-activation cue
-                  const isTapSelected = tapSelectedId === item.id; // Part C5: Tap mode selected
-                  const isInsertionGapHere = insertionGapIndex === idx;
+                <AnimatePresence mode="popLayout">
+                  {photos.map((item, idx) => {
+                    const isBeingDragged = activeDragId === item.id;
+                    const isHoverTarget = dragOverPhotoId === item.id;
+                    const isInvalidTarget = invalidDragOverId === item.id; // Part C3: Invalid swap feedback
+                    const isPressing = pressingCardId === item.id; // Part C2: Pre-activation cue
+                    const isTapSelected = tapSelectedId === item.id; // Part C5: Tap mode selected
+                    const isInsertionGapHere = insertionGapIndex === idx;
 
-                  return (
-                    <React.Fragment key={item.id}>
-                      {/* Animated Gap Placeholder when 800ms Hold activates */}
-                      {isInsertionGapHere && (
+                    return (
+                      <React.Fragment key={item.id}>
+                        {/* Animated Gap Placeholder when 800ms Hold activates */}
+                        {isInsertionGapHere && (
+                          <motion.div
+                            key="insertion-placeholder"
+                            layout
+                            initial={{ scale: 0.8, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.8, opacity: 0 }}
+                            transition={{ type: "spring", stiffness: 350, damping: 28 }}
+                            className="col-span-1 border-2 border-dashed border-pink-500 bg-pink-100/90 rounded-xl p-3 flex flex-col items-center justify-center text-center text-pink-700 font-bold text-xs shadow-md space-y-1 min-h-[140px]"
+                          >
+                            <span className="text-2xl">✨ 📥</span>
+                            <span className="font-bold">Thả vào đây để chèn</span>
+                            <span className="text-[10px] text-pink-500 font-normal">Các ảnh bên phải đã dạt sang 1 vị trí</span>
+                          </motion.div>
+                        )}
+
                         <motion.div
-                          key="insertion-placeholder"
-                          initial={{ scale: 0.7, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          exit={{ scale: 0.7, opacity: 0 }}
-                          transition={{ duration: 0.25 }}
-                          className="col-span-1 border-2 border-dashed border-pink-500 bg-pink-100/90 rounded-xl p-3 flex flex-col items-center justify-center text-center text-pink-700 font-bold text-xs shadow-md animate-pulse space-y-1 min-h-[140px]"
-                        >
-                          <span className="text-2xl">✨ 📥</span>
-                          <span>Thả vào đây để chèn</span>
-                          <span className="text-[10px] text-pink-500 font-normal">Các ảnh bên phải đã dạt sang 1 vị trí</span>
-                        </motion.div>
-                      )}
-
-                      <motion.div
-                      key={item.id}
-                      layout="position"
-                      transition={{
-                        layout: { type: "spring", stiffness: 350, damping: 28 },
-                      }}
+                        key={item.id}
+                        layout="position"
+                        transition={{
+                          layout: { type: "spring", stiffness: 350, damping: 28 },
+                        }}
                       data-photo-id={item.id}
                       draggable={!tapReorderMode}
                       onClick={() => handleCardClickInTapMode(item.id)}
@@ -1956,33 +1968,36 @@ function AdminDashboardContent() {
                   </React.Fragment>
                   );
                 })}
+                </AnimatePresence>
               </div>
 
-              {/* Top Drag-to-Cancel Zone Bar (Part C: Cancel Drag Gesture) */}
+              {/* Top Drag-to-Cancel Zone Bar (Part C: Direct DOM Class Hover - 0ms Hitch Zero Re-render) */}
               {activeDragId && (
                 <div
+                  ref={cancelZoneRef}
                   id="drag-cancel-zone"
                   data-cancel-zone="true"
                   onDragOver={(e) => {
                     e.preventDefault();
-                    setIsOverCancelZone(true);
+                    if (cancelZoneRef.current) cancelZoneRef.current.classList.add('is-cancel-hover');
                     if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
-                    setInsertionGapIndex(null);
+                    if (insertionGapIndexRef.current !== null) {
+                      insertionGapIndexRef.current = null;
+                      setInsertionGapIndex(null);
+                    }
                   }}
-                  onDragLeave={() => setIsOverCancelZone(false)}
+                  onDragLeave={() => {
+                    if (cancelZoneRef.current) cancelZoneRef.current.classList.remove('is-cancel-hover');
+                  }}
                   onDrop={(e) => {
                     e.preventDefault();
                     resetDragState();
                     showToast('❌ Cancelled drag operation');
                   }}
-                  className={`fixed top-14 left-1/2 -translate-x-1/2 z-[999999] px-6 py-2.5 rounded-full font-bold text-xs shadow-2xl transition-all duration-200 flex items-center gap-2 border-2 select-none pointer-events-auto ${
-                    isOverCancelZone
-                      ? 'bg-rose-600 text-white border-white scale-110 ring-4 ring-rose-400/50 animate-bounce'
-                      : 'bg-rose-100 text-rose-900 border-rose-300 opacity-95 hover:opacity-100'
-                  }`}
+                  className="fixed top-14 left-1/2 -translate-x-1/2 z-[999999] w-[310px] h-11 rounded-full font-bold text-xs shadow-2xl transition-all duration-150 flex items-center justify-center gap-2 border-2 select-none pointer-events-auto bg-rose-100 text-rose-900 border-rose-300 opacity-95 [&.is-cancel-hover]:bg-rose-600 [&.is-cancel-hover]:text-white [&.is-cancel-hover]:border-white [&.is-cancel-hover]:ring-4 [&.is-cancel-hover]:ring-rose-400/60"
                 >
                   <span className="text-base font-black">✕</span>
-                  <span>{isOverCancelZone ? 'Thả ra để HỦY Thao Tác!' : 'Kéo vào đây để HỦY (Drop to Cancel)'}</span>
+                  <span>Kéo vào đây để HỦY (Drop to Cancel)</span>
                 </div>
               )}
 

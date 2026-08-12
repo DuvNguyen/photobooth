@@ -58,6 +58,9 @@ const defaultGridPhotos: PhotoItem[] = [
   { id: '33', url: '/png/photobooth31.JPG', mediaType: 'BIG_PHOTO', position: 33 },
 ];
 
+const PHOTO_CACHE_KEY = 'photobooth_photos_cache';
+const BG_CACHE_KEY = 'photobooth_backgrounds_cache';
+
 // Delicate Light Pink Spinner Image Loader
 function ImageWithSpinner({
   src,
@@ -75,9 +78,11 @@ function ImageWithSpinner({
   loading?: 'lazy' | 'eager';
 }) {
   const [loaded, setLoaded] = useState(false);
+  const [hasError, setHasError] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
+    setHasError(false);
     if (imgRef.current?.complete && imgRef.current?.naturalWidth !== 0) {
       setLoaded(true);
     } else {
@@ -87,21 +92,25 @@ function ImageWithSpinner({
 
   return (
     <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
-      {!loaded && (
+      {!loaded && !hasError && (
         <div className="absolute inset-0 flex items-center justify-center bg-pink-50/50 backdrop-blur-[2px] z-10 rounded-lg">
           <div className="pink-spinner" />
         </div>
       )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
+        key={src}
         ref={imgRef}
-        src={src}
+        src={hasError ? '/png/photobooth6.JPG' : src}
         alt={alt}
         className={`${className || ''} transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'} select-none pointer-events-auto`}
         style={{ ...style, WebkitTouchCallout: 'none', userSelect: 'none' }}
         onClick={onClick}
         onLoad={() => setLoaded(true)}
-        onError={() => setLoaded(true)}
+        onError={() => {
+          setHasError(true);
+          setLoaded(true);
+        }}
         onContextMenu={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
         loading={loading}
@@ -150,9 +159,12 @@ export default function PhotoboothPage() {
       const { data } = await api.get('/photos');
       if (Array.isArray(data) && data.length > 0) {
         setPhotos(data);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(PHOTO_CACHE_KEY, JSON.stringify(data));
+        }
       }
     } catch {
-      // Use fallback photos if server not connected
+      // Use cached/fallback photos if server not connected
     }
   }, []);
 
@@ -161,13 +173,31 @@ export default function PhotoboothPage() {
       const { data } = await api.get('/backgrounds');
       if (Array.isArray(data) && data.length > 0) {
         setBackgrounds(data);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(BG_CACHE_KEY, JSON.stringify(data));
+        }
       }
     } catch {
       // Ignore background fetch error
     }
   }, []);
 
+  // Hydrate from localStorage on client mount & fetch latest
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cachedPhotos = localStorage.getItem(PHOTO_CACHE_KEY);
+        if (cachedPhotos) {
+          const parsed = JSON.parse(cachedPhotos);
+          if (Array.isArray(parsed) && parsed.length > 0) setPhotos(parsed);
+        }
+        const cachedBg = localStorage.getItem(BG_CACHE_KEY);
+        if (cachedBg) {
+          const parsed = JSON.parse(cachedBg);
+          if (Array.isArray(parsed) && parsed.length > 0) setBackgrounds(parsed);
+        }
+      } catch {}
+    }
     fetchPhotos();
     fetchBackgrounds();
   }, [fetchPhotos, fetchBackgrounds]);
@@ -288,6 +318,20 @@ export default function PhotoboothPage() {
 
   const totalBigPages = Math.ceil(bigPhotos.length / bigPerPage) || 1;
   const currentBigPhotos = bigPhotos.slice((bigPage - 1) * bigPerPage, bigPage * bigPerPage);
+
+  // Preload adjacent spotlight images for instantaneous navigation
+  useEffect(() => {
+    if (bigPhotos.length > 0) {
+      const nextIndex = bigPage % bigPhotos.length;
+      const prevIndex = (bigPage - 2 + bigPhotos.length) % bigPhotos.length;
+      [bigPhotos[nextIndex], bigPhotos[prevIndex]].forEach((photo) => {
+        if (photo && photo.url && photo.mediaType !== 'VIDEO' && !photo.url.endsWith('.mp4')) {
+          const img = new window.Image();
+          img.src = photo.url;
+        }
+      });
+    }
+  }, [bigPage, bigPhotos]);
 
   // Accessible & Responsive Pagination Window Generator
   const getPaginationItems = (currentPage: number, totalPages: number): (number | string)[] => {
@@ -539,7 +583,7 @@ export default function PhotoboothPage() {
               <div className="ctrl-btn"><i className="fa-solid fa-repeat"></i></div>
             </div>
 
-            <audio ref={audioRef} id="song" src="/music.mp3" preload="metadata" />
+            <audio ref={audioRef} id="song" src="/music.mp3" preload="metadata" suppressHydrationWarning />
           </div>
 
           <div className="lg:hidden">
@@ -647,11 +691,12 @@ export default function PhotoboothPage() {
                   </video>
                 ) : (
                   <ImageWithSpinner
+                    key={photo.id}
                     src={photo.url}
                     className={`bigphoto ${photo.mediaType === 'LANDSCAPE' ? 'landscape' : ''}`}
                     alt="bigphoto"
                     onClick={() => setSelectedModalUrl(photo.url)}
-                    loading="lazy"
+                    loading="eager"
                   />
                 )}
 
