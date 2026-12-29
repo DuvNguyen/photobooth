@@ -798,7 +798,7 @@ export default function PhotoboothPage() {
                 <h3 className="thank-you2 !text-3xl lg:!text-4xl mb-4 lg:mb-5">Spotlight Moments</h3>
 
                 {/* Big Featured Photo Above (Fixed-height stage so buttons below never jump) */}
-                <div className="relative h-[450px] sm:h-[520px] lg:h-[570px] xl:h-[660px] w-full flex items-center justify-center">
+                <div className="relative h-[450px] sm:h-[520px] lg:h-[660px] xl:h-[750px] w-full flex items-center justify-center">
                   <AnimatePresence mode="popLayout" initial={false}>
                     <motion.div
                       key={activePhoto.id}
@@ -809,8 +809,8 @@ export default function PhotoboothPage() {
                       whileHover={{ y: -4, scale: 1.015, transition: springTransitions.smooth }}
                       className={`relative z-20 rounded-2xl bg-transparent ${
                         activePhoto.mediaType === 'LANDSCAPE'
-                          ? 'w-[90vw] max-w-[460px] lg:w-[500px] xl:w-[600px] aspect-[3/2]'
-                          : 'w-[76vw] max-w-[320px] lg:w-[380px] xl:w-[440px] aspect-[2/3]'
+                          ? 'w-[90vw] max-w-[460px] lg:max-w-none lg:w-[620px] xl:w-[720px] aspect-[3/2]'
+                          : 'w-[76vw] max-w-[320px] lg:max-w-none lg:w-[440px] xl:w-[500px] aspect-[2/3]'
                       }`}
                     >
                       <div className="w-full h-full cursor-pointer">{renderBigMedia(activePhoto)}</div>
