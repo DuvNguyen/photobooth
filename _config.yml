@@ -1,0 +1,8 @@
+exclude:
+  - backend
+  - frontend
+  - docs
+  - .claude
+  - .gitnexus
+  - AGENTS.md
+  - CLAUDE.md

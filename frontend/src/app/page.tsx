@@ -753,12 +753,11 @@ export default function PhotoboothPage() {
             <div id="pagination" style={{ textAlign: 'center' }}>
               {renderPaginationButtons(gridPage, totalGridPages, (page) => {
                 setGridPage(page);
-                scrollToGallery();
               })}
             </div>
           </div>
 
-          {/* Desktop Spotlight Viewer (iPhone Photos-style: Big Picture Above + Tiny Thumbnail Filmstrip Below) */}
+          {/* Spotlight Viewer (Mobile + Desktop: Big Picture Above + Apple Photos-style Tiny Thumbnail Filmstrip Below) */}
           {bigPhotos.length > 0 && (() => {
             const activeIdx = Math.min(Math.max(bigPage - 1, 0), bigPhotos.length - 1);
             const prevIdx = (activeIdx - 1 + bigPhotos.length) % bigPhotos.length;
@@ -770,7 +769,7 @@ export default function PhotoboothPage() {
               if (isVid) {
                 return (
                   <video
-                    className="w-full rounded-2xl object-cover max-h-[540px]"
+                    className="w-full h-full rounded-2xl object-cover"
                     autoPlay
                     muted
                     loop
@@ -795,11 +794,11 @@ export default function PhotoboothPage() {
             };
 
             return (
-              <section className="hidden lg:flex flex-col items-center my-10">
-                <h3 className="thank-you2 !text-4xl mb-5">Spotlight Moments</h3>
+              <section className="flex flex-col items-center my-8 lg:my-10 w-full">
+                <h3 className="thank-you2 !text-3xl lg:!text-4xl mb-4 lg:mb-5">Spotlight Moments</h3>
 
                 {/* Big Featured Photo Above (Fixed-height stage so buttons below never jump) */}
-                <div className="relative h-[570px] xl:h-[660px] w-full flex items-center justify-center">
+                <div className="relative h-[450px] sm:h-[520px] lg:h-[570px] xl:h-[660px] w-full flex items-center justify-center">
                   <AnimatePresence mode="popLayout" initial={false}>
                     <motion.div
                       key={activePhoto.id}
@@ -810,14 +809,14 @@ export default function PhotoboothPage() {
                       whileHover={{ y: -4, scale: 1.015, transition: springTransitions.smooth }}
                       className={`relative z-20 rounded-2xl bg-transparent ${
                         activePhoto.mediaType === 'LANDSCAPE'
-                          ? 'w-[500px] xl:w-[600px] aspect-[3/2]'
-                          : 'w-[380px] xl:w-[440px] aspect-[2/3]'
+                          ? 'w-[90vw] max-w-[460px] lg:w-[500px] xl:w-[600px] aspect-[3/2]'
+                          : 'w-[76vw] max-w-[320px] lg:w-[380px] xl:w-[440px] aspect-[2/3]'
                       }`}
                     >
                       <div className="w-full h-full cursor-pointer">{renderBigMedia(activePhoto)}</div>
 
                       {isAdmin && (
-                        <div className="absolute top-6 right-6 flex gap-1.5 z-30">
+                        <div className="absolute top-4 right-4 lg:top-6 lg:right-6 flex gap-1.5 z-30">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -848,7 +847,7 @@ export default function PhotoboothPage() {
 
                 {/* iPhone Photos-style Tiny Thumbnail Filmstrip Below */}
                 {bigPhotos.length > 1 && (
-                  <div className="flex items-center justify-center gap-3 mt-8 max-w-full">
+                  <div className="flex items-center justify-center gap-2 lg:gap-3 mt-6 lg:mt-8 max-w-full px-2">
                     <motion.button
                       type="button"
                       variants={pillButtonVariants}
@@ -862,7 +861,7 @@ export default function PhotoboothPage() {
                       &lt;
                     </motion.button>
 
-                    <div className="flex items-center gap-2 px-2 py-2.5 overflow-x-auto max-w-[540px] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="flex items-center gap-2 px-2 py-2.5 overflow-x-auto max-w-[calc(100vw-116px)] lg:max-w-[540px] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                       {bigPhotos.map((p, i) => {
                         const isCurrent = i === activeIdx;
                         const isVid = p.mediaType === 'VIDEO' || p.url.endsWith('.mp4');
@@ -917,91 +916,6 @@ export default function PhotoboothPage() {
               </section>
             );
           })()}
-
-          {/* Mobile Single Big Spotlight Photos Gallery */}
-          <section id="gallery1" className="gallery1 lg:hidden">
-            {currentBigPhotos.map((photo) => (
-              <div key={photo.id} style={{ position: 'relative', width: '100%' }}>
-                {photo.mediaType === 'VIDEO' || photo.url.endsWith('.mp4') ? (
-                  <video
-                    className="bigphoto"
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
-                    onContextMenu={(e) => e.preventDefault()}
-                  >
-                    <source src={photo.url} type="video/mp4" />
-                  </video>
-                ) : (
-                  <ImageWithSpinner
-                    key={photo.id}
-                    src={photo.url}
-                    className={`bigphoto ${photo.mediaType === 'LANDSCAPE' ? 'landscape' : ''}`}
-                    alt="bigphoto"
-                    onClick={() => setSelectedModalUrl(photo.url)}
-                    loading="eager"
-                  />
-                )}
-
-                {isAdmin && (
-                  <div style={{ position: 'absolute', top: '15px', right: '15px', display: 'flex', gap: '6px', zIndex: 20 }}>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDownloadPhoto(photo.url, `spotlight-${photo.id}.jpg`);
-                      }}
-                      style={{
-                        background: '#3b82f6',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: '50%',
-                        width: '32px',
-                        height: '32px',
-                        cursor: 'pointer',
-                        fontSize: '14px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
-                      }}
-                      title="Admin Only: Download Photo"
-                    >
-                      ⬇️
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeletePhoto(photo.id);
-                      }}
-                      style={{
-                        background: '#ff4d6d',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: '50%',
-                        width: '32px',
-                        height: '32px',
-                        cursor: 'pointer',
-                        fontSize: '14px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
-                      }}
-                      title="Delete Photo"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </section>
-
-          {/* Mobile Big Photo Pagination */}
-          <div id="bigphoto-pagination" className="lg:hidden" style={{ textAlign: 'center', marginTop: '20px', marginBottom: '20px' }}>
-            {renderPaginationButtons(bigPage, totalBigPages, (page) => setBigPage(page))}
-          </div>
 
           {/* Mobile Scroll To Top Button at Very Bottom of Page */}
           <div className="lg:hidden my-6 text-center">
@@ -1097,17 +1011,17 @@ export default function PhotoboothPage() {
                 onContextMenu={(e) => e.preventDefault()}
               />
             ) : (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                className="modal-content select-none pointer-events-auto"
-                id="img01"
-                src={selectedModalUrl}
-                alt="Enlarged photobooth view"
+              <div
+                className="w-[90vw] max-w-4xl h-[75dvh] flex items-center justify-center"
                 onClick={(e) => e.stopPropagation()}
-                onContextMenu={(e) => e.preventDefault()}
-                onDragStart={(e) => e.preventDefault()}
-                style={{ WebkitTouchCallout: 'none', userSelect: 'none' }}
-              />
+              >
+                <ImageWithSpinner
+                  src={selectedModalUrl}
+                  alt="Enlarged photobooth view"
+                  className="max-w-full max-h-full object-contain rounded-xl"
+                  loading="eager"
+                />
+              </div>
             )}
 
             {currentModalIndex !== -1 && (
