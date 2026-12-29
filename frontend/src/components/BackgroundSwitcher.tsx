@@ -17,11 +17,13 @@ const defaultBackgrounds: BackgroundItem[] = [
 ];
 
 interface BackgroundSwitcherProps {
+  currentBackground?: string;
   onSelectBackground: (bgUrl: string) => void;
   onBackgroundsLoaded?: (bgs: BackgroundItem[]) => void;
 }
 
 export const BackgroundSwitcher: React.FC<BackgroundSwitcherProps> = ({
+  currentBackground,
   onSelectBackground,
   onBackgroundsLoaded,
 }) => {
@@ -48,15 +50,21 @@ export const BackgroundSwitcher: React.FC<BackgroundSwitcherProps> = ({
   return (
     <div className="flex flex-col items-center my-3 w-full">
       <div className="flex flex-nowrap justify-center items-center gap-2 w-full">
-        {backgrounds.map((bg) => (
-          <button
-            key={bg.id}
-            onClick={() => onSelectBackground(bg.url)}
-            className="changeBackgroundButton flex-shrink-0"
-            style={{ backgroundImage: `url('${bg.url}')` }}
-            title={bg.name || 'Change Background'}
-          />
-        ))}
+        {backgrounds.map((bg) => {
+          const isActive = currentBackground === bg.url;
+          return (
+            <button
+              key={bg.id}
+              type="button"
+              onClick={() => onSelectBackground(bg.url)}
+              className={`changeBackgroundButton flex-shrink-0 ${isActive ? 'active' : ''}`}
+              style={{ backgroundImage: `url('${bg.url}')` }}
+              title={bg.name || 'Change Background'}
+              aria-label={bg.name || 'Change Background'}
+              aria-pressed={isActive}
+            />
+          );
+        })}
       </div>
       <span className="titleChangingBackground">Chọn hình nền</span>
     </div>

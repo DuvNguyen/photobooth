@@ -6,6 +6,14 @@ import { useAuth } from '../context/AuthContext';
 import { AdminToolbar } from '../components/AdminToolbar';
 import { BackgroundSwitcher, BackgroundItem } from '../components/BackgroundSwitcher';
 import { motion, AnimatePresence } from 'framer-motion';
+import {
+  springTransitions,
+  containerVariants,
+  itemVariants,
+  cardHoverVariants,
+  pillButtonVariants,
+  floatingWidgetAnimation,
+} from '../lib/motion';
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   import('react-grep');
@@ -61,6 +69,22 @@ const defaultGridPhotos: PhotoItem[] = [
 const PHOTO_CACHE_KEY = 'photobooth_photos_cache';
 const BG_CACHE_KEY = 'photobooth_backgrounds_cache';
 
+// In-memory image cache + preloader so revisited/adjacent photos & wallpapers render instantly
+const preloadedImageUrls = new Set<string>();
+
+function preloadImageUrl(url?: string) {
+  if (typeof window === 'undefined' || !url) return;
+  if (url.endsWith('.mp4') || url.includes('/video/upload/')) return;
+  if (preloadedImageUrls.has(url)) return;
+
+  const img = new window.Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    preloadedImageUrls.add(url);
+  };
+  img.src = url;
+}
+
 // Delicate Light Pink Spinner Image Loader
 function ImageWithSpinner({
   src,
@@ -77,13 +101,14 @@ function ImageWithSpinner({
   style?: React.CSSProperties;
   loading?: 'lazy' | 'eager';
 }) {
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => preloadedImageUrls.has(src));
   const [hasError, setHasError] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     setHasError(false);
-    if (imgRef.current?.complete && imgRef.current?.naturalWidth !== 0) {
+    if (preloadedImageUrls.has(src) || (imgRef.current?.complete && imgRef.current?.naturalWidth !== 0)) {
+      preloadedImageUrls.add(src);
       setLoaded(true);
     } else {
       setLoaded(false);
@@ -106,13 +131,17 @@ function ImageWithSpinner({
         className={`${className || ''} transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'} select-none pointer-events-auto`}
         style={{ ...style, WebkitTouchCallout: 'none', userSelect: 'none' }}
         onClick={onClick}
-        onLoad={() => setLoaded(true)}
+        onLoad={() => {
+          if (!hasError) preloadedImageUrls.add(src);
+          setLoaded(true);
+        }}
         onError={() => {
           setHasError(true);
           setLoaded(true);
         }}
         onContextMenu={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
+        decoding="async"
         loading={loading}
       />
     </div>
@@ -202,21 +231,30 @@ export default function PhotoboothPage() {
     fetchBackgrounds();
   }, [fetchPhotos, fetchBackgrounds]);
 
-  useEffect(() => {
-    document.body.style.backgroundImage = `url('${bgUrl}')`;
-  }, [bgUrl]);
+  // Background is rendered via <motion.div> AnimatePresence layer
 
-  // Handle ESC Key to Close Preview Lightbox
+  // Handle ESC and Arrow keys in Preview Lightbox
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSelectedModalUrl(null);
         setPhotoToDeleteId(null);
+        return;
+      }
+      if (!selectedModalUrl || photos.length <= 1) return;
+      const currentIndex = photos.findIndex((p) => p.url === selectedModalUrl);
+      if (currentIndex === -1) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setSelectedModalUrl(photos[(currentIndex + 1) % photos.length].url);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setSelectedModalUrl(photos[(currentIndex - 1 + photos.length) % photos.length].url);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [selectedModalUrl, photos]);
 
   // Audio setup
   useEffect(() => {
@@ -319,19 +357,37 @@ export default function PhotoboothPage() {
   const totalBigPages = Math.ceil(bigPhotos.length / bigPerPage) || 1;
   const currentBigPhotos = bigPhotos.slice((bigPage - 1) * bigPerPage, bigPage * bigPerPage);
 
-  // Preload adjacent spotlight images for instantaneous navigation
+  // Preload adjacent spotlight images, adjacent grid pages, backgrounds, and lightbox neighbors
   useEffect(() => {
     if (bigPhotos.length > 0) {
       const nextIndex = bigPage % bigPhotos.length;
       const prevIndex = (bigPage - 2 + bigPhotos.length) % bigPhotos.length;
-      [bigPhotos[nextIndex], bigPhotos[prevIndex]].forEach((photo) => {
-        if (photo && photo.url && photo.mediaType !== 'VIDEO' && !photo.url.endsWith('.mp4')) {
-          const img = new window.Image();
-          img.src = photo.url;
-        }
-      });
+      preloadImageUrl(bigPhotos[nextIndex]?.url);
+      preloadImageUrl(bigPhotos[prevIndex]?.url);
     }
   }, [bigPage, bigPhotos]);
+
+  useEffect(() => {
+    if (gridPhotos.length === 0) return;
+    const nextPage = gridPage < totalGridPages ? gridPage + 1 : 1;
+    const prevPage = gridPage > 1 ? gridPage - 1 : totalGridPages;
+    [nextPage, prevPage].forEach((page) => {
+      const slice = gridPhotos.slice((page - 1) * photosPerPage, page * photosPerPage);
+      slice.forEach((p) => preloadImageUrl(p.url));
+    });
+  }, [gridPage, totalGridPages, gridPhotos, photosPerPage]);
+
+  useEffect(() => {
+    backgrounds.forEach((bg) => preloadImageUrl(bg.url));
+  }, [backgrounds]);
+
+  useEffect(() => {
+    if (!selectedModalUrl || photos.length <= 1) return;
+    const idx = photos.findIndex((p) => p.url === selectedModalUrl);
+    if (idx === -1) return;
+    preloadImageUrl(photos[(idx + 1) % photos.length]?.url);
+    preloadImageUrl(photos[(idx - 1 + photos.length) % photos.length]?.url);
+  }, [selectedModalUrl, photos]);
 
   // Accessible & Responsive Pagination Window Generator
   const getPaginationItems = (currentPage: number, totalPages: number): (number | string)[] => {
@@ -452,6 +508,7 @@ export default function PhotoboothPage() {
         </header>
 
         <BackgroundSwitcher
+          currentBackground={bgUrl}
           onSelectBackground={changeBackground}
           onBackgroundsLoaded={(bgs) => setBackgrounds(bgs)}
         />
@@ -503,51 +560,47 @@ export default function PhotoboothPage() {
         </section>
       </div>
 
-      <div className={`desktop-layout relative ${isAdmin ? 'pt-8' : ''}`}>
-        {/* Floating Random Shin-chan Stickers scattered like stars across the background */}
-        <div className="hidden lg:block pointer-events-none">
-          {[
-            { img: 'shin1', top: '2%', left: '8%', rotate: '-22deg', size: '64px', delay: '0s' },
-            { img: 'shin2', top: '6%', right: '14%', rotate: '18deg', size: '72px', delay: '0.6s' },
-            { img: 'shin3', top: '14%', left: '22%', rotate: '-9deg', size: '58px', delay: '1.2s' },
-            { img: 'shin4', top: '18%', right: '5%', rotate: '25deg', size: '76px', delay: '0.3s' },
-            { img: 'shin5', top: '26%', left: '4%', rotate: '-14deg', size: '70px', delay: '1.8s' },
-            { img: 'shin6', top: '32%', right: '24%', rotate: '12deg', size: '62px', delay: '0.9s' },
-            { img: 'shin7', top: '39%', left: '18%', rotate: '-18deg', size: '80px', delay: '1.5s' },
-            { img: 'shin8', top: '45%', right: '8%', rotate: '7deg', size: '66px', delay: '0.4s' },
-            { img: 'shin9', top: '51%', left: '6%', rotate: '-25deg', size: '74px', delay: '1.1s' },
-            { img: 'shin1', top: '57%', right: '18%', rotate: '16deg', size: '60px', delay: '2.1s' },
-            { img: 'shin2', top: '64%', left: '26%', rotate: '-11deg', size: '78px', delay: '0.7s' },
-            { img: 'shin3', top: '70%', right: '4%', rotate: '21deg', size: '65px', delay: '1.4s' },
-            { img: 'shin4', top: '76%', left: '10%', rotate: '-16deg', size: '72px', delay: '0.2s' },
-            { img: 'shin5', top: '82%', right: '12%', rotate: '9deg', size: '68px', delay: '1.7s' },
-            { img: 'shin6', top: '88%', left: '20%', rotate: '-20deg', size: '76px', delay: '0.8s' },
-            { img: 'shin7', top: '93%', right: '22%', rotate: '14deg', size: '62px', delay: '2.0s' },
-            { img: 'shin8', top: '97%', left: '5%', rotate: '-8deg', size: '70px', delay: '1.3s' },
-          ].map((item, idx) => (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              key={idx}
-              src={`/png/${item.img}.png`}
-              alt={`shin-float-${idx}`}
-              className="floating-shin"
-              style={{
-                top: item.top,
-                left: item.left,
-                right: item.right,
-                width: item.size,
-                height: item.size,
-                transform: `rotate(${item.rotate})`,
-                animationDelay: item.delay,
-              }}
-            />
-          ))}
-        </div>
+      <audio ref={audioRef} id="song" src="/music.mp3" preload="metadata" suppressHydrationWarning />
 
-        {/* Left Sidebar on Desktop: Spotify Music Player (Draggable) */}
+      {/* Floating Random Shin-chan Stickers scattered like stars across the background (Desktop only, isolated from layout) */}
+      <div className="hidden lg:block fixed inset-0 pointer-events-none overflow-hidden -z-10">
+        {[
+          { img: 'shin1', top: '8%', left: '4%', rotate: '-22deg', size: '64px', delay: '0s' },
+          { img: 'shin2', top: '12%', right: '5%', rotate: '18deg', size: '72px', delay: '0.6s' },
+          { img: 'shin4', top: '34%', right: '3%', rotate: '25deg', size: '70px', delay: '0.3s' },
+          { img: 'shin5', top: '42%', left: '3%', rotate: '-14deg', size: '68px', delay: '1.8s' },
+          { img: 'shin7', top: '68%', left: '5%', rotate: '-18deg', size: '74px', delay: '1.5s' },
+          { img: 'shin8', top: '72%', right: '4%', rotate: '7deg', size: '66px', delay: '0.4s' },
+          { img: 'shin9', top: '88%', left: '8%', rotate: '-25deg', size: '68px', delay: '1.1s' },
+          { img: 'shin6', top: '86%', right: '8%', rotate: '14deg', size: '62px', delay: '2.0s' },
+        ].map((item, idx) => (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            key={idx}
+            src={`/png/${item.img}.png`}
+            alt={`shin-float-${idx}`}
+            className="floating-shin"
+            style={{
+              top: item.top,
+              left: item.left,
+              right: item.right,
+              width: item.size,
+              height: item.size,
+              transform: `rotate(${item.rotate})`,
+              animationDelay: item.delay,
+            }}
+          />
+        ))}
+      </div>
+
+      <div className={`desktop-layout relative ${isAdmin ? 'pt-10' : ''}`}>
+        {/* Left Floating Draggable Sidebar: Spotify Music Player */}
         <motion.aside
           drag
           dragMomentum={false}
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0, ...floatingWidgetAnimation.animate }}
+          transition={{ ...springTransitions.smooth, y: floatingWidgetAnimation.transition, rotate: floatingWidgetAnimation.transition }}
           whileDrag={{ scale: 1.03, zIndex: 60 }}
           className="hidden lg:block desktop-sidebar active:cursor-grabbing"
         >
@@ -576,40 +629,65 @@ export default function PhotoboothPage() {
             <div className="controls">
               <div className="ctrl-btn"><i className="fa-solid fa-shuffle"></i></div>
               <div className="ctrl-btn"><i className="fa-solid fa-backward-step"></i></div>
-              <div className="play-btn" id="playPauseBtn" onClick={togglePlay}>
+              <motion.button
+                type="button"
+                variants={pillButtonVariants}
+                initial="rest"
+                whileHover="hover"
+                whileTap="tap"
+                className="play-btn border-0"
+                id="playPauseBtn"
+                onClick={togglePlay}
+                aria-label={isPlaying ? 'Pause music' : 'Play music'}
+              >
                 <i className={`fa-solid ${isPlaying ? 'fa-pause' : 'fa-play'}`} id="playIcon"></i>
-              </div>
+              </motion.button>
               <div className="ctrl-btn"><i className="fa-solid fa-forward-step"></i></div>
               <div className="ctrl-btn"><i className="fa-solid fa-repeat"></i></div>
             </div>
-
-            <audio ref={audioRef} id="song" src="/music.mp3" preload="metadata" suppressHydrationWarning />
-          </div>
-
-          <div className="lg:hidden">
-            <button id="scrollToGallery" className="button" onClick={scrollToGallery}>
-              Xem Gallery 📸
-            </button>
           </div>
         </motion.aside>
 
         {/* Center Main Gallery Column on Desktop */}
         <main className="desktop-main">
-          <h2 id="gallery-title" className="thank-you2">
+          <motion.h2
+            id="gallery-title"
+            className="thank-you2"
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={springTransitions.gentle}
+          >
             GALLERY
-          </h2>
+          </motion.h2>
 
-          {/* Auto-fill CSS Grid Photobooth Gallery */}
-          <section id="gallery" className="gallery">
+          {/* Auto-fill CSS Grid Photobooth Gallery with Staggered Spring Reveal */}
+          <motion.section
+            id="gallery"
+            key={`grid-page-${gridPage}`}
+            className="gallery"
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+          >
             {currentGridPhotos.map((photo) => (
-              <div key={photo.id} className="photo show" style={{ position: 'relative' }}>
-                <ImageWithSpinner
-                  src={photo.url}
-                  alt="photobooth"
-                  className="w-full h-full object-cover cursor-pointer"
-                  onClick={() => setSelectedModalUrl(photo.url)}
-                  loading="lazy"
-                />
+              <motion.div
+                key={photo.id}
+                variants={itemVariants}
+                whileHover="hover"
+                initial="rest"
+                animate="visible"
+                className="photo show"
+                style={{ position: 'relative' }}
+              >
+                <motion.div variants={cardHoverVariants} className="w-full h-full">
+                  <ImageWithSpinner
+                    src={photo.url}
+                    alt="photobooth"
+                    className="w-full h-full object-cover cursor-pointer"
+                    onClick={() => setSelectedModalUrl(photo.url)}
+                    loading="eager"
+                  />
+                </motion.div>
                 {isAdmin && (
                   <div style={{ position: 'absolute', top: '5px', right: '5px', display: 'flex', gap: '4px', zIndex: 20 }}>
                     <button
@@ -660,9 +738,9 @@ export default function PhotoboothPage() {
                     </button>
                   </div>
                 )}
-              </div>
+              </motion.div>
             ))}
-          </section>
+          </motion.section>
 
           {/* Grid Pagination Grouped */}
           <div className="pagination-container">
@@ -674,8 +752,166 @@ export default function PhotoboothPage() {
             </div>
           </div>
 
-          {/* Single Big Spotlight Photos Gallery */}
-          <section id="gallery1" className="gallery1">
+          {/* Desktop Spotlight Viewer (iPhone Photos-style: Big Picture Above + Tiny Thumbnail Filmstrip Below) */}
+          {bigPhotos.length > 0 && (() => {
+            const activeIdx = Math.min(Math.max(bigPage - 1, 0), bigPhotos.length - 1);
+            const prevIdx = (activeIdx - 1 + bigPhotos.length) % bigPhotos.length;
+            const nextIdx = (activeIdx + 1) % bigPhotos.length;
+            const activePhoto = bigPhotos[activeIdx];
+
+            const renderBigMedia = (photo: PhotoItem) => {
+              const isVid = photo.mediaType === 'VIDEO' || photo.url.endsWith('.mp4');
+              if (isVid) {
+                return (
+                  <video
+                    className="w-full rounded-2xl object-cover max-h-[540px]"
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    onContextMenu={(e) => e.preventDefault()}
+                  >
+                    <source src={photo.url} type="video/mp4" />
+                  </video>
+                );
+              }
+              return (
+                <ImageWithSpinner
+                  src={photo.url}
+                  alt={photo.title || 'Spotlight photo'}
+                  className={`w-full rounded-2xl object-cover ${
+                    photo.mediaType === 'LANDSCAPE' ? 'aspect-[3/2]' : 'aspect-[2/3]'
+                  }`}
+                  onClick={() => setSelectedModalUrl(photo.url)}
+                  loading="eager"
+                />
+              );
+            };
+
+            return (
+              <section className="hidden lg:flex flex-col items-center my-10">
+                <h3 className="thank-you2 !text-4xl mb-5">Spotlight Moments</h3>
+
+                {/* Big Featured Photo Above */}
+                <div className="relative flex items-center justify-center">
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.div
+                      key={activePhoto.id}
+                      initial={{ opacity: 0, scale: 0.94, y: 10 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.94, y: -10 }}
+                      transition={springTransitions.smooth}
+                      whileHover={{ y: -4, scale: 1.015, transition: springTransitions.smooth }}
+                      className={`relative z-20 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.22)] ${
+                        activePhoto.mediaType === 'LANDSCAPE' ? 'w-[500px] xl:w-[600px]' : 'w-[380px] xl:w-[440px]'
+                      }`}
+                    >
+                      <div className="cursor-pointer">{renderBigMedia(activePhoto)}</div>
+
+                      {isAdmin && (
+                        <div className="absolute top-6 right-6 flex gap-1.5 z-30">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDownloadPhoto(activePhoto.url, `spotlight-${activePhoto.id}.jpg`);
+                            }}
+                            className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs shadow hover:bg-blue-600 cursor-pointer"
+                            title="Admin Only: Download Photo"
+                          >
+                            ⬇️
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeletePhoto(activePhoto.id);
+                            }}
+                            className="w-8 h-8 rounded-full bg-[#ff4d6d] text-white flex items-center justify-center text-xs shadow hover:bg-[#e03e5d] cursor-pointer"
+                            title="Delete Photo"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+
+                {/* iPhone Photos-style Tiny Thumbnail Filmstrip Below */}
+                {bigPhotos.length > 1 && (
+                  <div className="flex items-center justify-center gap-2.5 mt-5 max-w-full">
+                    <motion.button
+                      type="button"
+                      variants={pillButtonVariants}
+                      initial="rest"
+                      whileHover="hover"
+                      whileTap="tap"
+                      onClick={() => setBigPage(prevIdx + 1)}
+                      aria-label="Previous spotlight"
+                      className="pagination-btn shrink-0"
+                    >
+                      &lt;
+                    </motion.button>
+
+                    <div className="flex items-center gap-1.5 py-2 overflow-x-auto max-w-[520px] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                      {bigPhotos.map((p, i) => {
+                        const isCurrent = i === activeIdx;
+                        const isVid = p.mediaType === 'VIDEO' || p.url.endsWith('.mp4');
+                        return (
+                          <motion.button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setBigPage(i + 1)}
+                            aria-label={`Spotlight ${i + 1}`}
+                            aria-current={isCurrent ? 'true' : undefined}
+                            whileHover={{ scale: 1.12, y: -2 }}
+                            whileTap={{ scale: 0.94 }}
+                            transition={springTransitions.snappy}
+                            className={`relative shrink-0 rounded-lg overflow-hidden cursor-pointer transition-all duration-200 ${
+                              isCurrent
+                                ? 'w-10 h-14 ring-2 ring-[#ff4d6d] ring-offset-1 shadow-md opacity-100 scale-105'
+                                : 'w-8 h-11 opacity-55 hover:opacity-95'
+                            }`}
+                          >
+                            {isVid ? (
+                              <div className="w-full h-full bg-pink-100 flex items-center justify-center text-[10px] text-[#ff4d6d] font-bold">
+                                ▶
+                              </div>
+                            ) : (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={p.url}
+                                alt={`Thumbnail ${i + 1}`}
+                                className="w-full h-full object-cover select-none"
+                                loading="eager"
+                              />
+                            )}
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+
+                    <motion.button
+                      type="button"
+                      variants={pillButtonVariants}
+                      initial="rest"
+                      whileHover="hover"
+                      whileTap="tap"
+                      onClick={() => setBigPage(nextIdx + 1)}
+                      aria-label="Next spotlight"
+                      className="pagination-btn shrink-0"
+                    >
+                      &gt;
+                    </motion.button>
+                  </div>
+                )}
+              </section>
+            );
+          })()}
+
+          {/* Mobile Single Big Spotlight Photos Gallery */}
+          <section id="gallery1" className="gallery1 lg:hidden">
             {currentBigPhotos.map((photo) => (
               <div key={photo.id} style={{ position: 'relative', width: '100%' }}>
                 {photo.mediaType === 'VIDEO' || photo.url.endsWith('.mp4') ? (
@@ -754,8 +990,8 @@ export default function PhotoboothPage() {
             ))}
           </section>
 
-          {/* Big Photo Pagination */}
-          <div id="bigphoto-pagination" style={{ textAlign: 'center', marginTop: '20px', marginBottom: '20px' }}>
+          {/* Mobile Big Photo Pagination */}
+          <div id="bigphoto-pagination" className="lg:hidden" style={{ textAlign: 'center', marginTop: '20px', marginBottom: '20px' }}>
             {renderPaginationButtons(bigPage, totalBigPages, (page) => setBigPage(page))}
           </div>
 
@@ -767,10 +1003,17 @@ export default function PhotoboothPage() {
           </div>
         </main>
 
-        {/* Far Right Sidebar on Desktop: Banner + Background Switcher (Draggable) */}
+        {/* Right Floating Draggable Sidebar: Banner + Background Switcher */}
         <motion.aside
           drag
           dragMomentum={false}
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0, y: [0, -6, 0], rotate: [0, -0.8, 0] }}
+          transition={{
+            ...springTransitions.smooth,
+            y: { duration: 4.4, repeat: Infinity, ease: 'easeInOut' },
+            rotate: { duration: 4.4, repeat: Infinity, ease: 'easeInOut' },
+          }}
           whileDrag={{ scale: 1.03, zIndex: 60 }}
           className="hidden lg:flex desktop-right-sidebar active:cursor-grabbing"
         >
@@ -780,6 +1023,7 @@ export default function PhotoboothPage() {
             </header>
 
             <BackgroundSwitcher
+              currentBackground={bgUrl}
               onSelectBackground={changeBackground}
               onBackgroundsLoaded={(bgs) => setBackgrounds(bgs)}
             />
@@ -787,36 +1031,101 @@ export default function PhotoboothPage() {
         </motion.aside>
       </div>
 
-      {/* Modal view with Guest Anti-Save Protection */}
-      {selectedModalUrl && (
-        <div id="imageModal" className="modal flex flex-col items-center justify-center gap-4" onClick={() => setSelectedModalUrl(null)}>
-          <span className="close-modal" onClick={() => setSelectedModalUrl(null)}>&times;</span>
-          
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="modal-content select-none pointer-events-auto"
-            id="img01"
-            src={selectedModalUrl}
-            alt="Enlarged photobooth view"
-            onClick={(e) => e.stopPropagation()}
-            onContextMenu={(e) => e.preventDefault()}
-            onDragStart={(e) => e.preventDefault()}
-            style={{ WebkitTouchCallout: 'none', userSelect: 'none' }}
-          />
+      {/* Modal view with Prev/Next navigation & Guest Anti-Save Protection */}
+      {selectedModalUrl && (() => {
+        const currentModalIndex = photos.findIndex((p) => p.url === selectedModalUrl);
+        const isVideo = selectedModalUrl.endsWith('.mp4') || selectedModalUrl.includes('/video/upload/');
+        const goPrev = (e: React.MouseEvent) => {
+          e.stopPropagation();
+          if (currentModalIndex === -1 || photos.length <= 1) return;
+          setSelectedModalUrl(photos[(currentModalIndex - 1 + photos.length) % photos.length].url);
+        };
+        const goNext = (e: React.MouseEvent) => {
+          e.stopPropagation();
+          if (currentModalIndex === -1 || photos.length <= 1) return;
+          setSelectedModalUrl(photos[(currentModalIndex + 1) % photos.length].url);
+        };
 
-          {isAdmin && (
+        return (
+          <div id="imageModal" className="modal flex flex-col items-center justify-center gap-4" onClick={() => setSelectedModalUrl(null)}>
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleDownloadPhoto(selectedModalUrl, `photobooth-preview-${Date.now()}.jpg`);
-              }}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-xl transition flex items-center gap-2 text-sm z-50"
+              type="button"
+              className="close-modal flex items-center justify-center border-0"
+              onClick={() => setSelectedModalUrl(null)}
+              aria-label="Close preview"
             >
-              ⬇️ Tải Ảnh Gốc (Admin Only)
+              &times;
             </button>
-          )}
-        </div>
-      )}
+
+            {photos.length > 1 && currentModalIndex !== -1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  aria-label="Previous photo"
+                  className="fixed left-3 md:left-6 top-1/2 -translate-y-1/2 z-[10001] w-11 h-11 rounded-full bg-black/50 hover:bg-[#ff4d6d] text-white flex items-center justify-center text-xl font-bold transition cursor-pointer backdrop-blur-sm border border-white/20"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  onClick={goNext}
+                  aria-label="Next photo"
+                  className="fixed right-3 md:right-6 top-1/2 -translate-y-1/2 z-[10001] w-11 h-11 rounded-full bg-black/50 hover:bg-[#ff4d6d] text-white flex items-center justify-center text-xl font-bold transition cursor-pointer backdrop-blur-sm border border-white/20"
+                >
+                  ›
+                </button>
+              </>
+            )}
+
+            {isVideo ? (
+              <video
+                key={selectedModalUrl}
+                src={selectedModalUrl}
+                controls
+                autoPlay
+                className="modal-content select-none pointer-events-auto"
+                onClick={(e) => e.stopPropagation()}
+                onContextMenu={(e) => e.preventDefault()}
+              />
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                className="modal-content select-none pointer-events-auto"
+                id="img01"
+                src={selectedModalUrl}
+                alt="Enlarged photobooth view"
+                onClick={(e) => e.stopPropagation()}
+                onContextMenu={(e) => e.preventDefault()}
+                onDragStart={(e) => e.preventDefault()}
+                style={{ WebkitTouchCallout: 'none', userSelect: 'none' }}
+              />
+            )}
+
+            {currentModalIndex !== -1 && (
+              <div
+                className="px-3 py-1 rounded-full bg-black/50 text-white/90 text-xs font-medium backdrop-blur-sm"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {currentModalIndex + 1} / {photos.length}
+              </div>
+            )}
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDownloadPhoto(selectedModalUrl, `photobooth-preview-${Date.now()}.jpg`);
+                }}
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-xl transition flex items-center gap-2 text-sm z-50"
+              >
+                ⬇️ Tải Ảnh Gốc (Admin Only)
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {/* DELETE CONFIRMATION MODAL WITH STRICT TEXT INPUT */}
       {photoToDeleteId && (

@@ -23,10 +23,6 @@ export default function RootLayout({
           rel="stylesheet"
           href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
         />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&display=swap"
-          rel="stylesheet"
-        />
       </head>
       <body
         className="min-h-screen font-sans text-gray-900 bg-pink-50 selection:bg-pink-300 antialiased"
