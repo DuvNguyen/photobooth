@@ -845,9 +845,9 @@ export default function PhotoboothPage() {
                   </AnimatePresence>
                 </div>
 
-                {/* iPhone Photos-style Tiny Thumbnail Filmstrip Below */}
+                {/* Desktop: iPhone Photos-style Tiny Thumbnail Filmstrip Below */}
                 {bigPhotos.length > 1 && (
-                  <div className="flex items-center justify-center gap-2 lg:gap-3 mt-6 lg:mt-8 max-w-full px-2">
+                  <div className="hidden lg:flex items-center justify-center gap-3 mt-8 max-w-full px-2">
                     <motion.button
                       type="button"
                       variants={pillButtonVariants}
@@ -861,7 +861,7 @@ export default function PhotoboothPage() {
                       &lt;
                     </motion.button>
 
-                    <div className="flex items-center gap-2 px-2 py-2.5 overflow-x-auto max-w-[calc(100vw-116px)] lg:max-w-[540px] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="flex items-center gap-2 px-2 py-2.5 overflow-x-auto max-w-[540px] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                       {bigPhotos.map((p, i) => {
                         const isCurrent = i === activeIdx;
                         const isVid = p.mediaType === 'VIDEO' || p.url.endsWith('.mp4');
@@ -913,6 +913,11 @@ export default function PhotoboothPage() {
                     </motion.button>
                   </div>
                 )}
+
+                {/* Mobile: Numbered Big Picture Pagination Buttons */}
+                <div id="bigphoto-pagination" className="lg:hidden mt-5 text-center">
+                  {renderPaginationButtons(bigPage, totalBigPages, (page) => setBigPage(page))}
+                </div>
               </section>
             );
           })()}
