@@ -116,9 +116,9 @@ function ImageWithSpinner({
   }, [src]);
 
   return (
-    <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
+    <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-transparent">
       {!loaded && !hasError && (
-        <div className="absolute inset-0 flex items-center justify-center bg-pink-50/50 backdrop-blur-[2px] z-10 rounded-lg">
+        <div className="absolute inset-0 flex items-center justify-center bg-transparent z-10 pointer-events-none">
           <div className="pink-spinner" />
         </div>
       )}
@@ -128,7 +128,7 @@ function ImageWithSpinner({
         ref={imgRef}
         src={hasError ? '/png/photobooth6.JPG' : src}
         alt={alt}
-        className={`${className || ''} transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'} select-none pointer-events-auto`}
+        className={`${className || ''} transition-opacity duration-300 ${loaded ? 'opacity-100 shadow-[0_12px_32px_rgba(0,0,0,0.18)]' : 'opacity-0'} select-none pointer-events-auto`}
         style={{ ...style, WebkitTouchCallout: 'none', userSelect: 'none' }}
         onClick={onClick}
         onLoad={() => {
@@ -403,11 +403,13 @@ export default function PhotoboothPage() {
     const showRightDots = rightIndex < totalPages - 1;
 
     if (!showLeftDots && showRightDots) {
-      return [1, 2, 3, '...', totalPages];
+      const end = Math.max(3, rightIndex);
+      return [...Array.from({ length: end }, (_, i) => i + 1), '...', totalPages];
     }
 
     if (showLeftDots && !showRightDots) {
-      return [1, '...', totalPages - 2, totalPages - 1, totalPages];
+      const start = Math.min(totalPages - 2, leftIndex);
+      return [1, '...', ...Array.from({ length: totalPages - start + 1 }, (_, i) => start + i)];
     }
 
     if (showLeftDots && showRightDots) {
@@ -481,15 +483,19 @@ export default function PhotoboothPage() {
 
   return (
     <>
-      {/* Magical Morphing & Dissolve Background Transition */}
+      {/* Magical Morphing & Dissolve Background Transition (cover on mobile, crisp tiled on desktop so low-res portrait wallpapers never blur) */}
       <AnimatePresence mode="popLayout">
         <motion.div
           key={bgUrl}
-          initial={{ opacity: 0, scale: 1.05 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.98 }}
-          transition={{ duration: 0.75, ease: [0.4, 0, 0.2, 1] }}
-          className="fixed inset-0 -z-50 pointer-events-none bg-cover bg-center bg-no-repeat"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
+          className={`fixed inset-0 -z-50 pointer-events-none bg-cover bg-center bg-no-repeat lg:bg-repeat lg:bg-top-left ${
+            bgUrl.toLowerCase().includes('grid')
+              ? 'lg:bg-[length:220px_auto]'
+              : 'lg:bg-[length:480px_auto]'
+          }`}
           style={{ backgroundImage: `url('${bgUrl}')` }}
         />
       </AnimatePresence>
@@ -792,8 +798,8 @@ export default function PhotoboothPage() {
               <section className="hidden lg:flex flex-col items-center my-10">
                 <h3 className="thank-you2 !text-4xl mb-5">Spotlight Moments</h3>
 
-                {/* Big Featured Photo Above */}
-                <div className="relative flex items-center justify-center">
+                {/* Big Featured Photo Above (Fixed-height stage so buttons below never jump) */}
+                <div className="relative h-[570px] xl:h-[660px] w-full flex items-center justify-center">
                   <AnimatePresence mode="popLayout" initial={false}>
                     <motion.div
                       key={activePhoto.id}
@@ -802,11 +808,13 @@ export default function PhotoboothPage() {
                       exit={{ opacity: 0, scale: 0.94, y: -10 }}
                       transition={springTransitions.smooth}
                       whileHover={{ y: -4, scale: 1.015, transition: springTransitions.smooth }}
-                      className={`relative z-20 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.22)] ${
-                        activePhoto.mediaType === 'LANDSCAPE' ? 'w-[500px] xl:w-[600px]' : 'w-[380px] xl:w-[440px]'
+                      className={`relative z-20 rounded-2xl bg-transparent ${
+                        activePhoto.mediaType === 'LANDSCAPE'
+                          ? 'w-[500px] xl:w-[600px] aspect-[3/2]'
+                          : 'w-[380px] xl:w-[440px] aspect-[2/3]'
                       }`}
                     >
-                      <div className="cursor-pointer">{renderBigMedia(activePhoto)}</div>
+                      <div className="w-full h-full cursor-pointer">{renderBigMedia(activePhoto)}</div>
 
                       {isAdmin && (
                         <div className="absolute top-6 right-6 flex gap-1.5 z-30">
@@ -840,7 +848,7 @@ export default function PhotoboothPage() {
 
                 {/* iPhone Photos-style Tiny Thumbnail Filmstrip Below */}
                 {bigPhotos.length > 1 && (
-                  <div className="flex items-center justify-center gap-2.5 mt-5 max-w-full">
+                  <div className="flex items-center justify-center gap-3 mt-8 max-w-full">
                     <motion.button
                       type="button"
                       variants={pillButtonVariants}
@@ -854,7 +862,7 @@ export default function PhotoboothPage() {
                       &lt;
                     </motion.button>
 
-                    <div className="flex items-center gap-1.5 py-2 overflow-x-auto max-w-[520px] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="flex items-center gap-2 px-2 py-2.5 overflow-x-auto max-w-[540px] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                       {bigPhotos.map((p, i) => {
                         const isCurrent = i === activeIdx;
                         const isVid = p.mediaType === 'VIDEO' || p.url.endsWith('.mp4');

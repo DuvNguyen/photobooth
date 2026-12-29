@@ -309,16 +309,15 @@ header {
     object-fit: cover;
     aspect-ratio: 859 / 2560;
     min-height: 200px;
-    background: var(--color-surface-placeholder);
+    background: transparent;
     overflow: hidden;
     border-radius: var(--radius-card);
-    box-shadow: var(--shadow-card);
-    transition: transform 0.3s, box-shadow 0.3s;
+    transition: transform 0.3s;
     opacity: 1;
 }
 
 .photo.show { transform: translateY(0); }
-.photo:hover { transform: scale(1.02); box-shadow: var(--shadow-card-hover); filter: brightness(1.03); }
+.photo:hover { transform: scale(1.02); filter: brightness(1.03); }
 
 /* --- GALLERY SPOTLIGHT --- */
 .gallery1 {
@@ -332,18 +331,17 @@ header {
     aspect-ratio: 2 / 3;
     display: block;
     object-fit: cover;
-    background: var(--color-surface-placeholder);
+    background: transparent;
     overflow: hidden;
     border-radius: var(--radius-spotlight);
     margin-top: 1rem;
     margin-bottom: 15px;
-    box-shadow: 3px 3px 15px rgba(0, 0, 0, 0.2);
     transition: transform 0.4s;
 }
 .bigphoto.landscape {
     aspect-ratio: 3 / 2;
 }
-.bigphoto:hover { transform: scale(1.02); box-shadow: 10px 10px 25px rgba(0, 0, 0, 0.4); }
+.bigphoto:hover { transform: scale(1.02); }
 
 /* --- MODAL --- */
 .modal {
